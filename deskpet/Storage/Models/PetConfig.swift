@@ -1,0 +1,316 @@
+//
+//  PetConfig.swift
+//  DeskPet
+//
+
+import Foundation
+
+struct PetProfile: Codable, Identifiable, Equatable {
+    let id: String
+    var name: String
+}
+
+enum PetAssetKind: String, Codable, CaseIterable, Identifiable {
+    case image
+    case video
+    case animation
+
+    var id: String { rawValue }
+}
+
+struct PetAsset: Codable, Identifiable, Equatable {
+    let id: String
+    var petID: String
+    var name: String
+    var fileName: String
+    var relativePath: String
+    var kind: PetAssetKind
+    var isBundled: Bool
+    var sourceFileName: String?
+    var sourceRelativePath: String?
+
+    var fileExtension: String {
+        URL(fileURLWithPath: fileName).pathExtension.lowercased()
+    }
+
+    var displayExtension: String {
+        guard let sourceFileName else {
+            return fileExtension
+        }
+
+        return URL(fileURLWithPath: sourceFileName).pathExtension.lowercased()
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case id
+        case petID
+        case name
+        case fileName
+        case relativePath
+        case kind
+        case isBundled
+        case sourceFileName
+        case sourceRelativePath
+    }
+
+    init(
+        id: String,
+        petID: String,
+        name: String,
+        fileName: String,
+        relativePath: String,
+        kind: PetAssetKind,
+        isBundled: Bool,
+        sourceFileName: String?,
+        sourceRelativePath: String?
+    ) {
+        self.id = id
+        self.petID = petID
+        self.name = name
+        self.fileName = fileName
+        self.relativePath = relativePath
+        self.kind = kind
+        self.isBundled = isBundled
+        self.sourceFileName = sourceFileName
+        self.sourceRelativePath = sourceRelativePath
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(String.self, forKey: .id)
+        petID = try container.decodeIfPresent(String.self, forKey: .petID) ?? "default-pet"
+        name = try container.decode(String.self, forKey: .name)
+        fileName = try container.decode(String.self, forKey: .fileName)
+        relativePath = try container.decode(String.self, forKey: .relativePath)
+        kind = try container.decode(PetAssetKind.self, forKey: .kind)
+        isBundled = try container.decode(Bool.self, forKey: .isBundled)
+        sourceFileName = try container.decodeIfPresent(String.self, forKey: .sourceFileName)
+        sourceRelativePath = try container.decodeIfPresent(String.self, forKey: .sourceRelativePath)
+    }
+}
+
+enum InteractionMode: String, Codable, CaseIterable, Identifiable {
+    case textOnly
+    case actionAsset
+
+    var id: String { rawValue }
+
+    var title: String {
+        switch self {
+        case .textOnly:
+            "纯语言"
+        case .actionAsset:
+            "动作素材"
+        }
+    }
+}
+
+struct InteractionButtonConfig: Codable, Identifiable, Equatable {
+    let id: String
+    var emoji: String
+    var name: String
+    var responses: [String]
+    var mode: InteractionMode
+    var actionAssetID: String?
+    var actionDuration: Double
+    var promptBefore: String
+    var promptAfter: String
+    var voiceAfter: String
+    var voiceAfterDisplayName: String?
+
+    private enum CodingKeys: String, CodingKey {
+        case id
+        case emoji
+        case name
+        case responses
+        case mode
+        case actionAssetID
+        case actionDuration
+        case promptBefore
+        case promptAfter
+        case voiceAfter
+        case voiceAfterDisplayName
+    }
+
+    init(
+        id: String,
+        emoji: String,
+        name: String,
+        responses: [String],
+        mode: InteractionMode,
+        actionAssetID: String?,
+        actionDuration: Double,
+        promptBefore: String,
+        promptAfter: String,
+        voiceAfter: String,
+        voiceAfterDisplayName: String?
+    ) {
+        self.id = id
+        self.emoji = emoji
+        self.name = name
+        self.responses = responses
+        self.mode = mode
+        self.actionAssetID = actionAssetID
+        self.actionDuration = actionDuration
+        self.promptBefore = promptBefore
+        self.promptAfter = promptAfter
+        self.voiceAfter = voiceAfter
+        self.voiceAfterDisplayName = voiceAfterDisplayName
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(String.self, forKey: .id)
+        emoji = try container.decode(String.self, forKey: .emoji)
+        name = try container.decode(String.self, forKey: .name)
+        responses = try container.decode([String].self, forKey: .responses)
+        mode = try container.decode(InteractionMode.self, forKey: .mode)
+        actionAssetID = try container.decodeIfPresent(String.self, forKey: .actionAssetID)
+        actionDuration = try container.decode(Double.self, forKey: .actionDuration)
+        promptBefore = try container.decode(String.self, forKey: .promptBefore)
+        promptAfter = try container.decode(String.self, forKey: .promptAfter)
+        voiceAfter = try container.decode(String.self, forKey: .voiceAfter)
+        voiceAfterDisplayName = try container.decodeIfPresent(String.self, forKey: .voiceAfterDisplayName)
+    }
+}
+
+struct IdleMessageConfig: Codable, Identifiable, Equatable {
+    let id: String
+    var text: String
+    var enabled: Bool
+}
+
+struct AppearanceSettings: Codable, Equatable {
+    var petSize: Double
+    var messageDisplayDuration: Double
+
+    static let `default` = AppearanceSettings(
+        petSize: 260,
+        messageDisplayDuration: 4
+    )
+}
+
+struct PetConfiguration: Codable, Equatable {
+    var selectedPetID: String
+    var pets: [PetProfile]
+    var selectedAssetID: String
+    var defaultAnimationAssetID: String?
+    var afterInteractionAssetID: String?
+    var assets: [PetAsset]
+    var interactionButtons: [InteractionButtonConfig]
+    var idleMessages: [IdleMessageConfig]
+    var appearance: AppearanceSettings
+
+    private enum CodingKeys: String, CodingKey {
+        case selectedPetID
+        case pets
+        case selectedAssetID
+        case defaultAnimationAssetID
+        case afterInteractionAssetID
+        case assets
+        case interactionButtons
+        case idleMessages
+        case appearance
+    }
+
+    init(
+        selectedPetID: String,
+        pets: [PetProfile],
+        selectedAssetID: String,
+        defaultAnimationAssetID: String?,
+        afterInteractionAssetID: String?,
+        assets: [PetAsset],
+        interactionButtons: [InteractionButtonConfig],
+        idleMessages: [IdleMessageConfig],
+        appearance: AppearanceSettings
+    ) {
+        self.selectedPetID = selectedPetID
+        self.pets = pets
+        self.selectedAssetID = selectedAssetID
+        self.defaultAnimationAssetID = defaultAnimationAssetID
+        self.afterInteractionAssetID = afterInteractionAssetID
+        self.assets = assets
+        self.interactionButtons = interactionButtons
+        self.idleMessages = idleMessages
+        self.appearance = appearance
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        let decodedAssets = try container.decodeIfPresent([PetAsset].self, forKey: .assets) ?? []
+        let availablePets = try container.decodeIfPresent([PetProfile].self, forKey: .pets) ?? [PetProfile(id: "default-pet", name: "默认宠物")]
+
+        selectedPetID = try container.decodeIfPresent(String.self, forKey: .selectedPetID) ?? availablePets.first?.id ?? "default-pet"
+        pets = availablePets
+        selectedAssetID = try container.decodeIfPresent(String.self, forKey: .selectedAssetID) ?? decodedAssets.first?.id ?? "default-cat"
+        defaultAnimationAssetID = try container.decodeIfPresent(String.self, forKey: .defaultAnimationAssetID)
+        afterInteractionAssetID = try container.decodeIfPresent(String.self, forKey: .afterInteractionAssetID)
+        assets = decodedAssets.map { asset in
+            var next = asset
+            if next.petID.isEmpty {
+                next.petID = "default-pet"
+            }
+            return next
+        }
+        interactionButtons = try container.decodeIfPresent([InteractionButtonConfig].self, forKey: .interactionButtons) ?? PetConfiguration.default.interactionButtons
+        idleMessages = try container.decodeIfPresent([IdleMessageConfig].self, forKey: .idleMessages) ?? PetConfiguration.default.idleMessages
+        appearance = try container.decodeIfPresent(AppearanceSettings.self, forKey: .appearance) ?? .default
+    }
+
+    static let `default` = PetConfiguration(
+        selectedPetID: "default-pet",
+        pets: [
+            PetProfile(id: "default-pet", name: "默认宠物")
+        ],
+        selectedAssetID: "default-cat",
+        defaultAnimationAssetID: nil,
+        afterInteractionAssetID: nil,
+        assets: [
+            PetAsset(
+                id: "default-cat",
+                petID: "default-pet",
+                name: "默认猫猫",
+                fileName: "default.webp",
+                relativePath: "assets/default.webp",
+                kind: .image,
+                isBundled: true,
+                sourceFileName: nil,
+                sourceRelativePath: nil
+            )
+        ],
+        interactionButtons: [
+            InteractionButtonConfig(
+                id: UUID().uuidString,
+                emoji: "✋",
+                name: "摸摸",
+                responses: ["喵，好舒服", "再摸一下嘛", "呼噜呼噜"],
+                mode: .textOnly,
+                actionAssetID: nil,
+                actionDuration: 2,
+                promptBefore: "伸手摸摸猫猫",
+                promptAfter: "猫猫眯起了眼睛",
+                voiceAfter: "",
+                voiceAfterDisplayName: nil
+            ),
+            InteractionButtonConfig(
+                id: UUID().uuidString,
+                emoji: "🧶",
+                name: "逗它",
+                responses: ["抓到了！", "再来一次", "猫猫盯住了你"],
+                mode: .textOnly,
+                actionAssetID: nil,
+                actionDuration: 2.5,
+                promptBefore: "拿出玩具",
+                promptAfter: "猫猫跳了起来",
+                voiceAfter: "",
+                voiceAfterDisplayName: nil
+            )
+        ],
+        idleMessages: [
+            IdleMessageConfig(id: UUID().uuidString, text: "今天也要摸鱼吗？", enabled: true),
+            IdleMessageConfig(id: UUID().uuidString, text: "喵，我在这里陪你。", enabled: true),
+            IdleMessageConfig(id: UUID().uuidString, text: "休息一下，看看窗外。", enabled: true)
+        ],
+        appearance: .default
+    )
+}
