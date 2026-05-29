@@ -497,12 +497,9 @@ final class AppState: ObservableObject {
         let targetFPS: Double = sourceFPS.isFinite && sourceFPS > 1 ? min(max(sourceFPS, 24), 60) : 30.0
         let frameStep = 1.0 / targetFPS
         var nextFrameTime: Double = 0
-        let ciContext = CIContext(options: nil)
+        let ciContext = CIContext(options: [.useSoftwareRenderer: false])
         let expectedFrameCount = max(1, Int(ceil(durationSeconds / frameStep)))
         var writtenFrames = 0
-        var shouldApplyMatting: Bool?
-        var fixedBackgroundRGB: (Double, Double, Double)?
-        var forceSolidColorKey = false
 
         var isFinished = false
         while reader.status == .reading && !isFinished {
@@ -514,11 +511,9 @@ final class AppState: ObservableObject {
                 }
 
                 let presentationTime = CMTimeGetSeconds(CMSampleBufferGetPresentationTimeStamp(sampleBuffer))
-                // 增加容差（如 0.015秒 即半帧的允许误差）避免因视频可变帧率(VFR)抖动导致的误丢帧
                 if presentationTime + 0.015 < nextFrameTime {
                     return
                 }
-                // 基于当前帧时间向后推移，避免误差累积
                 nextFrameTime = presentationTime + frameStep
 
                 let ciImage = CIImage(cvImageBuffer: imageBuffer)
@@ -526,25 +521,7 @@ final class AppState: ObservableObject {
                 guard let cgImage = ciContext.createCGImage(ciImage, from: rect) else {
                     return
                 }
-
-                // 统一抠图：优先走人像分割；对宠物/绿幕素材回退到绿幕抠图。
-                if shouldApplyMatting == nil {
-                    shouldApplyMatting = !hasUsefulTransparency(in: cgImage)
-                }
-                if shouldApplyMatting == true && fixedBackgroundRGB == nil {
-                    fixedBackgroundRGB = estimateBackgroundColor(from: cgImage)
-                    if let bg = fixedBackgroundRGB {
-                        forceSolidColorKey = isNearSolidBackground(bg)
-                    }
-                }
-                let processedFrame = (shouldApplyMatting ?? true)
-                    ? applyBestEffortMatting(
-                        to: cgImage,
-                        ciContext: ciContext,
-                        fixedBackgroundRGB: fixedBackgroundRGB,
-                        forceSolidColorKey: forceSolidColorKey
-                    )
-                    : cgImage
+                let processedFrame = applySmartFloodFillMatting(to: cgImage)
 
                 let frameProps: [CFString: Any] = [
                     kCGImagePropertyWebPDictionary: [
@@ -667,10 +644,7 @@ final class AppState: ObservableObject {
         var nextFrameTime: Double = 0
         var index = 0
 
-        let ciContext = CIContext(options: nil)
-        var shouldApplyMatting: Bool?
-        var fixedBackgroundRGB: (Double, Double, Double)?
-        var forceSolidColorKey = false
+        let ciContext = CIContext(options: [.useSoftwareRenderer: false])
 
         var isExtractFinished = false
         while reader.status == .reading && !isExtractFinished {
@@ -692,30 +666,13 @@ final class AppState: ObservableObject {
                 guard let cgImage = ciContext.createCGImage(ciImage, from: rect) else {
                     return
                 }
-
-                if shouldApplyMatting == nil {
-                    shouldApplyMatting = forceMatting ? true : !hasUsefulTransparency(in: cgImage)
-                }
-                if shouldApplyMatting == true && fixedBackgroundRGB == nil {
-                    fixedBackgroundRGB = estimateBackgroundColor(from: cgImage)
-                    if let bg = fixedBackgroundRGB {
-                        forceSolidColorKey = isNearSolidBackground(bg)
-                    }
-                }
-                let processed = (shouldApplyMatting ?? true)
-                    ? applyBestEffortMatting(
-                        to: cgImage,
-                        ciContext: ciContext,
-                        fixedBackgroundRGB: fixedBackgroundRGB,
-                        forceSolidColorKey: forceSolidColorKey
-                    )
-                    : cgImage
+                let processedFrame = forceMatting ? applySmartFloodFillMatting(to: cgImage) : cgImage
 
                 let frameURL = outputDir.appendingPathComponent(String(format: "frame_%04d.png", index + 1))
                 guard let dest = CGImageDestinationCreateWithURL(frameURL as CFURL, UTType.png.identifier as CFString, 1, nil) else {
                     return // throw Error in autoreleasepool is tricky, let it skip frame
                 }
-                CGImageDestinationAddImage(dest, processed, nil)
+                CGImageDestinationAddImage(dest, processedFrame, nil)
                 if CGImageDestinationFinalize(dest) {
                     index += 1
                 }
@@ -727,72 +684,20 @@ final class AppState: ObservableObject {
         }
     }
 
-    nonisolated private static func applyCoreMLMatting(to image: CGImage, ciContext: CIContext) throws -> CGImage {
-        let request = VNGeneratePersonSegmentationRequest()
-        request.qualityLevel = .balanced
-        request.outputPixelFormat = kCVPixelFormatType_OneComponent8
 
-        let handler = VNImageRequestHandler(cgImage: image, options: [:])
-        try handler.perform([request])
-
-        guard let maskBuffer = request.results?.first?.pixelBuffer else {
-            throw AssetConversionError.coreMLMattingFailed("未生成前景mask")
-        }
-
-        let source = CIImage(cgImage: image)
-        var mask = CIImage(cvPixelBuffer: maskBuffer)
-        let sx = source.extent.width / mask.extent.width
-        let sy = source.extent.height / mask.extent.height
-        mask = mask.transformed(by: CGAffineTransform(scaleX: sx, y: sy))
-        let clear = CIImage(color: .clear).cropped(to: source.extent)
-
-        guard let output = CIFilter(name: "CIBlendWithMask", parameters: [
-            kCIInputImageKey: source,
-            kCIInputBackgroundImageKey: clear,
-            kCIInputMaskImageKey: mask
-        ])?.outputImage,
-              let cg = ciContext.createCGImage(output, from: source.extent) else {
-            throw AssetConversionError.coreMLMattingFailed("alpha合成失败")
-        }
-        return cg
-    }
-
-    nonisolated private static func applyBestEffortMatting(
-        to image: CGImage,
-        ciContext: CIContext,
-        fixedBackgroundRGB: (Double, Double, Double)? = nil,
-        forceSolidColorKey: Bool = false
-    ) -> CGImage {
-        // 纯黑/纯白背景视频优先走固定色键，避免 Vision 帧间抖动引起频闪
-        if forceSolidColorKey,
-           let solid = applyBackgroundColorMatting(to: image, fixedBackgroundRGB: fixedBackgroundRGB) {
-            return solid
-        }
-        // 1) 先尝试 Vision 人像分割（对真人素材最好）
-        if let human = try? applyCoreMLMatting(to: image, ciContext: ciContext) {
-            return human
-        }
-        // 2) 白底兜底（对白背景拍摄的玩偶/宠物更稳）
-        if let whiteBg = applyBackgroundColorMatting(to: image, fixedBackgroundRGB: fixedBackgroundRGB) {
-            return whiteBg
-        }
-        // 3) 绿幕兜底
-        return applyGreenScreenMatting(to: image, ciContext: ciContext)
-    }
-
-    nonisolated private static func applyBackgroundColorMatting(
-        to image: CGImage,
-        fixedBackgroundRGB: (Double, Double, Double)? = nil
-    ) -> CGImage? {
+    // MARK: - Smart Flood Fill Matting (边缘连通域算法)
+    /// 自动检测黑底或绿幕，并使用从边缘向内的泛洪填充算法抠除背景。
+    /// 优势：只有与画面边缘连通的背景才会被扣除，宠物内部的黑色眼睛/嘴巴会被完美保留。
+    nonisolated private static func applySmartFloodFillMatting(to image: CGImage) -> CGImage {
         let width = image.width
         let height = image.height
-        guard width > 0, height > 0 else { return nil }
-
+        guard width > 0, height > 0 else { return image }
+        
         let bytesPerPixel = 4
-        let bytesPerRow = bytesPerPixel * width
+        let bytesPerRow = width * bytesPerPixel
         let bitsPerComponent = 8
-
-        var data = [UInt8](repeating: 0, count: bytesPerRow * height)
+        
+        var data = [UInt8](repeating: 0, count: height * bytesPerRow)
         guard let context = CGContext(
             data: &data,
             width: width,
@@ -801,303 +706,119 @@ final class AppState: ObservableObject {
             bytesPerRow: bytesPerRow,
             space: CGColorSpaceCreateDeviceRGB(),
             bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-        ) else {
-            return nil
-        }
-
+        ) else { return image }
+        
         context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
-
-        let bg: (Double, Double, Double)
-        if let fixedBackgroundRGB {
-            bg = fixedBackgroundRGB
-        } else if let estimated = estimateBackgroundColor(from: image) {
-            bg = estimated
-        } else {
-            return nil
-        }
-        let bgR = bg.0
-        let bgG = bg.1
-        let bgB = bg.2
-
-        // 颜色距离阈值：太接近背景且低饱和度 => 透明
-        let hardThreshold = 26.0
-        let softThreshold = 54.0
-
-        var alphaRaw = [UInt8](repeating: 0, count: width * height)
-
-        for y in 0..<height {
-            for x in 0..<width {
-                let i = y * bytesPerRow + x * bytesPerPixel
-                let r = Double(data[i])
-                let g = Double(data[i + 1])
-                let b = Double(data[i + 2])
-
-                let dr = r - bgR
-                let dg = g - bgG
-                let db = b - bgB
-                let distance = sqrt(dr * dr + dg * dg + db * db)
-
-                let maxRGB = max(r, max(g, b))
-                let minRGB = min(r, min(g, b))
-                let saturation = maxRGB > 0 ? (maxRGB - minRGB) / maxRGB : 0
-
-                let alpha: Double
-                if distance <= hardThreshold && saturation < 0.30 {
-                    alpha = 0
-                } else if distance < softThreshold && saturation < 0.42 {
-                    alpha = (distance - hardThreshold) / (softThreshold - hardThreshold)
-                } else {
-                    alpha = 1
-                }
-
-                let alphaByte = UInt8(max(0, min(255, Int(alpha * 255.0))))
-                alphaRaw[y * width + x] = alphaByte
-            }
-        }
-
-        // alpha 去噪：中值滤波 + 闭操作（先膨胀后腐蚀）+ 去孤立点
-        let alphaMedian = alphaMedian3x3(alphaRaw, width: width, height: height)
-        let alphaClosed = alphaErode3x3(alphaDilate3x3(alphaMedian, width: width, height: height), width: width, height: height)
-        let alphaFinal = removeIsolatedAlpha(alphaClosed, width: width, height: height)
-
-        for y in 0..<height {
-            for x in 0..<width {
-                let i = y * bytesPerRow + x * bytesPerPixel
-                let r = Double(data[i])
-                let g = Double(data[i + 1])
-                let b = Double(data[i + 2])
-
-                let alphaByte = alphaFinal[y * width + x]
-                data[i + 3] = alphaByte
-
-                // 去黑边（decontaminate）：alpha 边缘区域做反预乘，减少黑色残留轮廓
-                let a = Double(alphaByte) / 255.0
-                if a > 0.02 && a < 0.98 {
-                    // 边缘区增强去污，减少黑底残色挂边
-                    let edgeBoost = a < 0.70 ? 1.12 : 1.0
-                    let rr = min(255.0, (r / max(a, 0.001)) * edgeBoost)
-                    let gg = min(255.0, (g / max(a, 0.001)) * edgeBoost)
-                    let bb = min(255.0, (b / max(a, 0.001)) * edgeBoost)
-                    data[i] = UInt8(rr.rounded())
-                    data[i + 1] = UInt8(gg.rounded())
-                    data[i + 2] = UInt8(bb.rounded())
-                } else if a <= 0.02 {
-                    data[i] = 0
-                    data[i + 1] = 0
-                    data[i + 2] = 0
-                }
-            }
-        }
-
-        return context.makeImage()
-    }
-
-    nonisolated private static func alphaMedian3x3(_ src: [UInt8], width: Int, height: Int) -> [UInt8] {
-        var out = src
-        for y in 1..<(height - 1) {
-            for x in 1..<(width - 1) {
-                var values = [UInt8]()
-                values.reserveCapacity(9)
-                for yy in (y - 1)...(y + 1) {
-                    for xx in (x - 1)...(x + 1) {
-                        values.append(src[yy * width + xx])
-                    }
-                }
-                values.sort()
-                out[y * width + x] = values[4]
-            }
-        }
-        return out
-    }
-
-    nonisolated private static func alphaDilate3x3(_ src: [UInt8], width: Int, height: Int) -> [UInt8] {
-        var out = src
-        for y in 1..<(height - 1) {
-            for x in 1..<(width - 1) {
-                var m: UInt8 = 0
-                for yy in (y - 1)...(y + 1) {
-                    for xx in (x - 1)...(x + 1) {
-                        m = max(m, src[yy * width + xx])
-                    }
-                }
-                out[y * width + x] = m
-            }
-        }
-        return out
-    }
-
-    nonisolated private static func alphaErode3x3(_ src: [UInt8], width: Int, height: Int) -> [UInt8] {
-        var out = src
-        for y in 1..<(height - 1) {
-            for x in 1..<(width - 1) {
-                var m: UInt8 = 255
-                for yy in (y - 1)...(y + 1) {
-                    for xx in (x - 1)...(x + 1) {
-                        m = min(m, src[yy * width + xx])
-                    }
-                }
-                out[y * width + x] = m
-            }
-        }
-        return out
-    }
-
-    nonisolated private static func removeIsolatedAlpha(_ src: [UInt8], width: Int, height: Int) -> [UInt8] {
-        var out = src
-        for y in 1..<(height - 1) {
-            for x in 1..<(width - 1) {
-                let idx = y * width + x
-                let a = src[idx]
-                if a < 22 { continue }
-                var strongNeighbors = 0
-                for yy in (y - 1)...(y + 1) where yy != y {
-                    for xx in (x - 1)...(x + 1) where xx != x {
-                        if src[yy * width + xx] > 34 { strongNeighbors += 1 }
-                    }
-                }
-                if strongNeighbors <= 1 {
-                    out[idx] = 0
-                }
-            }
-        }
-        return out
-    }
-
-    nonisolated private static func isNearSolidBackground(_ bg: (Double, Double, Double)) -> Bool {
-        let (r, g, b) = bg
-        let maxRGB = max(r, max(g, b))
-        let minRGB = min(r, min(g, b))
-        let spread = maxRGB - minRGB
-        let nearBlack = maxRGB < 42
-        let nearWhite = minRGB > 210
-        return (nearBlack || nearWhite) && spread < 22
-    }
-
-    nonisolated private static func estimateBackgroundColor(from image: CGImage) -> (Double, Double, Double)? {
-        let width = image.width
-        let height = image.height
-        guard width > 0, height > 0 else { return nil }
-
-        let bytesPerPixel = 4
-        let bytesPerRow = bytesPerPixel * width
-        var data = [UInt8](repeating: 0, count: bytesPerRow * height)
-        guard let context = CGContext(
-            data: &data,
-            width: width,
-            height: height,
-            bitsPerComponent: 8,
-            bytesPerRow: bytesPerRow,
-            space: CGColorSpaceCreateDeviceRGB(),
-            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-        ) else {
-            return nil
-        }
-        context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
-
-        let sampleSize = max(12, min(width, height) / 12)
+        
+        // 1. 从四角检测背景色倾向
+        let cornerSize = max(2, min(width, height) / 20)
         let corners = [
             (0, 0),
-            (max(0, width - sampleSize), 0),
-            (0, max(0, height - sampleSize)),
-            (max(0, width - sampleSize), max(0, height - sampleSize))
+            (max(0, width - cornerSize), 0),
+            (0, max(0, height - cornerSize)),
+            (max(0, width - cornerSize), max(0, height - cornerSize))
         ]
-        var sumR = 0.0, sumG = 0.0, sumB = 0.0, count = 0.0
-        for (sx, sy) in corners {
-            for y in sy..<(sy + sampleSize) {
-                for x in sx..<(sx + sampleSize) {
+        
+        var sumR = 0, sumG = 0, sumB = 0, count = 0
+        for (cx, cy) in corners {
+            for y in cy..<min(cy + cornerSize, height) {
+                for x in cx..<min(cx + cornerSize, width) {
                     let i = y * bytesPerRow + x * bytesPerPixel
-                    sumR += Double(data[i])
-                    sumG += Double(data[i + 1])
-                    sumB += Double(data[i + 2])
+                    sumR += Int(data[i])
+                    sumG += Int(data[i + 1])
+                    sumB += Int(data[i + 2])
                     count += 1
                 }
             }
         }
-        guard count > 0 else { return nil }
-        return (sumR / count, sumG / count, sumB / count)
-    }
-
-    nonisolated private static func hasUsefulTransparency(in image: CGImage) -> Bool {
-        let alphaInfo = image.alphaInfo
-        switch alphaInfo {
-        case .none, .noneSkipFirst, .noneSkipLast:
-            return false
-        default:
-            break
-        }
-
-        let width = image.width
-        let height = image.height
-        guard width > 0, height > 0 else { return false }
-        guard let data = image.dataProvider?.data,
-              let ptr = CFDataGetBytePtr(data) else {
-            return false
-        }
-        let bytesPerRow = image.bytesPerRow
-        let bytesPerPixel = max(1, image.bitsPerPixel / 8)
-        guard bytesPerPixel >= 4 else { return false }
-
-        let sampleStepX = max(1, width / 64)
-        let sampleStepY = max(1, height / 64)
-        for y in stride(from: 0, to: height, by: sampleStepY) {
-            for x in stride(from: 0, to: width, by: sampleStepX) {
-                let i = y * bytesPerRow + x * bytesPerPixel
-                let a = ptr[i + 3]
-                if a < 250 { return true }
+        
+        guard count > 0 else { return image }
+        let avgR = sumR / count
+        let avgG = sumG / count
+        let avgB = sumB / count
+        
+        let isBlackBg = (avgR <= 35 && avgG <= 35 && avgB <= 35)
+        let isGreenBg = (avgG > avgR + 15 && avgG > avgB + 15 && avgG > 40)
+        
+        // 如果既不是明显的黑底也不是明显的绿幕，不进行处理
+        guard isBlackBg || isGreenBg else { return image }
+        
+        // 2. 泛洪填充初始化
+        var visited = [Bool](repeating: false, count: width * height)
+        var queue = [Int32](repeating: 0, count: width * height)
+        var head = 0
+        var tail = 0
+        
+        @inline(__always)
+        func isBgColor(x: Int, y: Int) -> Bool {
+            let i = y * bytesPerRow + x * bytesPerPixel
+            let r = Int(data[i])
+            let g = Int(data[i+1])
+            let b = Int(data[i+2])
+            
+            if isBlackBg {
+                // 黑键阈值放宽到 22，处理由于视频压缩带来的边缘噪点
+                return r <= 22 && g <= 22 && b <= 22
+            } else {
+                // 绿幕色度判定：G 必须显著大于 R 和 B
+                return g > r + 10 && g > b + 10 && g > 35
             }
         }
-        return false
-    }
-
-    nonisolated private static func applyGreenScreenMatting(to image: CGImage, ciContext: CIContext) -> CGImage {
-        let source = CIImage(cgImage: image)
-        guard let chroma = CIFilter(name: "CIColorCubeWithColorSpace") else {
-            return image
+        
+        @inline(__always)
+        func push(_ x: Int, _ y: Int) {
+            let idx = y * width + x
+            if !visited[idx] {
+                visited[idx] = true
+                queue[tail] = Int32(idx)
+                tail += 1
+            }
         }
-
-        let size = 32
-        var cubeData = [Float](repeating: 0, count: size * size * size * 4)
-        var offset = 0
-        for b in 0..<size {
-            let blue = Float(b) / Float(size - 1)
-            for g in 0..<size {
-                let green = Float(g) / Float(size - 1)
-                for r in 0..<size {
-                    let red = Float(r) / Float(size - 1)
-
-                    // 绿幕去除：G 明显高于 R/B 时降低 alpha
-                    let maxRB = max(red, blue)
-                    let diff = green - maxRB
-                    let alpha: Float
-                    if diff > 0.10 {
-                        alpha = 0
-                    } else if diff > 0.03 {
-                        alpha = max(0, 1 - (diff - 0.03) / 0.07)
-                    } else {
-                        alpha = 1
+        
+        // 将四周边缘的疑似背景点推入队列
+        for x in 0..<width {
+            if isBgColor(x: x, y: 0) { push(x, 0) }
+            if isBgColor(x: x, y: height - 1) { push(x, height - 1) }
+        }
+        for y in 0..<height {
+            if isBgColor(x: 0, y: y) { push(0, y) }
+            if isBgColor(x: width - 1, y: y) { push(width - 1, y) }
+        }
+        
+        // 3. 泛洪执行 (BFS)
+        let dx = [0, 0, -1, 1]
+        let dy = [-1, 1, 0, 0]
+        
+        while head < tail {
+            let idx = Int(queue[head])
+            head += 1
+            
+            let cx = idx % width
+            let cy = idx / width
+            
+            // 将此点设为透明
+            let i = cy * bytesPerRow + cx * bytesPerPixel
+            data[i + 3] = 0 // Alpha = 0
+            // 清空 RGB 以免留下彩色边缘毛边
+            data[i] = 0
+            data[i+1] = 0
+            data[i+2] = 0
+            
+            // 扩展四邻域
+            for k in 0..<4 {
+                let nx = cx + dx[k]
+                let ny = cy + dy[k]
+                
+                if nx >= 0 && nx < width && ny >= 0 && ny < height {
+                    let nIdx = ny * width + nx
+                    if !visited[nIdx] && isBgColor(x: nx, y: ny) {
+                        push(nx, ny)
                     }
-
-                    cubeData[offset] = red
-                    cubeData[offset + 1] = green
-                    cubeData[offset + 2] = blue
-                    cubeData[offset + 3] = alpha
-                    offset += 4
                 }
             }
         }
-
-        let dataSize = cubeData.count * MemoryLayout<Float>.size
-        let data = Data(bytes: cubeData, count: dataSize)
-        chroma.setValue(size, forKey: "inputCubeDimension")
-        chroma.setValue(data, forKey: "inputCubeData")
-        chroma.setValue(CGColorSpaceCreateDeviceRGB(), forKey: "inputColorSpace")
-        chroma.setValue(source, forKey: kCIInputImageKey)
-
-        guard let output = chroma.outputImage,
-              let cg = ciContext.createCGImage(output, from: source.extent) else {
-            return image
-        }
-        return cg
+        
+        return context.makeImage() ?? image
     }
 
     func deleteAsset(id: String) {
