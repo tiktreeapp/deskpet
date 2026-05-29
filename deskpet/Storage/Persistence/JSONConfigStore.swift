@@ -26,7 +26,8 @@ struct JSONConfigStore {
 
             let data = try Data(contentsOf: url)
             let decodedConfig = try decoder.decode(PetConfiguration.self, from: data)
-            let normalizedConfig = normalized(decodedConfig)
+            let syncedConfig = syncWithFileSystem(decodedConfig)
+            let normalizedConfig = normalized(syncedConfig)
 
             if normalizedConfig != decodedConfig {
                 try save(normalizedConfig)
@@ -34,7 +35,7 @@ struct JSONConfigStore {
 
             return normalizedConfig
         } catch {
-            return .default
+            return normalized(syncWithFileSystem(.default))
         }
     }
 
@@ -44,44 +45,142 @@ struct JSONConfigStore {
         try data.write(to: DeskPetDirectories.userConfig, options: [.atomic])
     }
 
+    private func syncWithFileSystem(_ config: PetConfiguration) -> PetConfiguration {
+        var syncedConfig = config
+        let fm = FileManager.default
+        let localDir = DeskPetDirectories.localPetAssets
+        let uncategorizedDir = localDir.appendingPathComponent("未分类")
+        let defaultDir = localDir.appendingPathComponent("默认")
+        
+        do {
+            let items = try fm.contentsOfDirectory(at: localDir, includingPropertiesForKeys: [.isDirectoryKey])
+            var looseFiles = [URL]()
+            var groupDirs = [URL]()
+            
+            for item in items {
+                guard item.lastPathComponent != ".DS_Store" else { continue }
+                var isDir: ObjCBool = false
+                if fm.fileExists(atPath: item.path, isDirectory: &isDir) {
+                    if isDir.boolValue {
+                        groupDirs.append(item)
+                    } else {
+                        looseFiles.append(item)
+                    }
+                }
+            }
+            
+            if !looseFiles.isEmpty {
+                try? fm.createDirectory(at: uncategorizedDir, withIntermediateDirectories: true)
+                for file in looseFiles {
+                    let dest = uncategorizedDir.appendingPathComponent(file.lastPathComponent)
+                    try? fm.moveItem(at: file, to: dest)
+                }
+                if !groupDirs.contains(uncategorizedDir) {
+                    groupDirs.append(uncategorizedDir)
+                }
+            }
+            
+            if !fm.fileExists(atPath: defaultDir.path) {
+                try? fm.createDirectory(at: defaultDir, withIntermediateDirectories: true)
+                groupDirs.append(defaultDir)
+                
+                let defaultWebPURL = defaultDir.appendingPathComponent("default.webp")
+                if let bundleURL = Bundle.main.url(forResource: "default", withExtension: "webp", subdirectory: "Resources/DefaultPet") {
+                    try? fm.copyItem(at: bundleURL, to: defaultWebPURL)
+                } else if let fallbackURL = Bundle.main.url(forResource: "default", withExtension: "webp") {
+                    try? fm.copyItem(at: fallbackURL, to: defaultWebPURL)
+                }
+            }
+            
+            var newPets = [PetProfile]()
+            var newAssets = [PetAsset]()
+            
+            for dir in groupDirs {
+                let petName = dir.lastPathComponent
+                let petID = petName
+                
+                // PetProfile.id is let; always create a fresh profile keyed by folder name
+                let profile = PetProfile(id: petID, name: petName)
+                newPets.append(profile)
+                
+                let assetURLs = (try? fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)) ?? []
+                for assetURL in assetURLs {
+                    let ext = assetURL.pathExtension.lowercased()
+                    guard ext == "webp" || ext == "mov" || ext == "gif" else { continue }
+                    
+                    let fileName = assetURL.lastPathComponent
+                    let relativePath = "Pets/Local/\(petName)/\(fileName)"
+                    let sourceName = assetURL.deletingPathExtension().lastPathComponent
+                    
+                    var asset = syncedConfig.assets.first { $0.fileName == fileName && $0.petID == petID }
+                    if asset == nil {
+                        if let oldAsset = syncedConfig.assets.first(where: { $0.fileName == fileName }) {
+                            asset = oldAsset
+                            asset!.petID = petID
+                            asset!.relativePath = relativePath
+                            asset!.isBundled = false
+                        } else {
+                            asset = PetAsset(
+                                id: UUID().uuidString,
+                                petID: petID,
+                                name: sourceName,
+                                fileName: fileName,
+                                relativePath: relativePath,
+                                kind: .image,
+                                isBundled: false,
+                                sourceFileName: nil,
+                                sourceRelativePath: nil
+                            )
+                        }
+                    } else {
+                        asset!.relativePath = relativePath
+                        asset!.isBundled = false
+                        if asset!.name.isEmpty { asset!.name = sourceName }
+                    }
+                    newAssets.append(asset!)
+                }
+            }
+            
+            syncedConfig.pets = newPets.sorted(by: { $0.name == "默认" ? true : ($1.name == "默认" ? false : $0.name < $1.name) })
+            syncedConfig.assets = newAssets
+            
+        } catch {
+            print("FileSystem sync error: \(error)")
+        }
+        
+        return syncedConfig
+    }
+
     private func normalized(_ config: PetConfiguration) -> PetConfiguration {
         var normalizedConfig = config
-        let defaultAsset = PetConfiguration.default.assets[0]
-        let defaultPet = PetConfiguration.default.pets[0]
 
+        // 兜底：如果宠物列表为空，使用"默认"分组
         if normalizedConfig.pets.isEmpty {
-            normalizedConfig.pets = [defaultPet]
+            normalizedConfig.pets = [PetProfile(id: "默认", name: "默认")]
         }
         if !normalizedConfig.pets.contains(where: { $0.id == normalizedConfig.selectedPetID }) {
             normalizedConfig.selectedPetID = normalizedConfig.pets[0].id
         }
 
+        // 清理空字符串字段
         normalizedConfig.assets = normalizedConfig.assets.map { asset in
-            var normalizedAsset = asset
-            if normalizedAsset.sourceFileName == "" {
-                normalizedAsset.sourceFileName = nil
-            }
-            if normalizedAsset.sourceRelativePath == "" {
-                normalizedAsset.sourceRelativePath = nil
-            }
-            if normalizedAsset.petID.isEmpty {
-                normalizedAsset.petID = defaultPet.id
-            }
-            return normalizedAsset
+            var a = asset
+            if a.sourceFileName == "" { a.sourceFileName = nil }
+            if a.sourceRelativePath == "" { a.sourceRelativePath = nil }
+            return a
         }
 
-        if let index = normalizedConfig.assets.firstIndex(where: { $0.id == defaultAsset.id }) {
-            normalizedConfig.assets[index] = defaultAsset
-        } else {
-            normalizedConfig.assets.insert(defaultAsset, at: 0)
-        }
+        // 移除旧版内置 bundled 占位 asset（文件系统同步已完整接管）
+        normalizedConfig.assets.removeAll { $0.isBundled }
 
+        // selectedAssetID 兜底
         if !normalizedConfig.assets.contains(where: { $0.id == normalizedConfig.selectedAssetID }) {
-            normalizedConfig.selectedAssetID = normalizedConfig.assets.first?.id ?? "default-cat"
+            normalizedConfig.selectedAssetID = normalizedConfig.assets.first?.id ?? ""
         }
 
+        // selectedPetID 兜底
         if !normalizedConfig.assets.contains(where: { $0.petID == normalizedConfig.selectedPetID }) {
-            normalizedConfig.selectedPetID = normalizedConfig.assets.first?.petID ?? defaultPet.id
+            normalizedConfig.selectedPetID = normalizedConfig.assets.first?.petID ?? normalizedConfig.pets[0].id
         }
 
         return normalizedConfig

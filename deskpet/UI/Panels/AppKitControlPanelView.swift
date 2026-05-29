@@ -261,14 +261,19 @@ final class AppKitControlPanelView: NSView {
             let actionLabel = label("动作素材")
             actionLabel.alignment = .left
             let actionPopup = IdentifiedPopUpButton(identifierValue: button.id, popupType: .actionAsset)
-            actionPopup.addItem(withTitle: "不切换素材")
-            actionPopup.lastItem?.representedObject = ""
-            for asset in appState.configuration.assets {
-                actionPopup.addItem(withTitle: asset.name)
-                actionPopup.lastItem?.representedObject = asset.id
+            let noSwitchItem = NSMenuItem(title: "不切换素材", action: nil, keyEquivalent: "")
+            noSwitchItem.representedObject = ""
+            actionPopup.menu?.addItem(noSwitchItem)
+            // 只展示“默认”分组下的动作素材
+            let defaultAssets = appState.configuration.assets.filter { $0.petID == "默认" }
+            for asset in defaultAssets {
+                let item = NSMenuItem(title: asset.name, action: nil, keyEquivalent: "")
+                item.representedObject = asset.id
+                actionPopup.menu?.addItem(item)
             }
-            actionPopup.addItem(withTitle: "上传本地素材...")
-            actionPopup.lastItem?.representedObject = "__upload_local_asset__"
+            let uploadItem = NSMenuItem(title: "上传本地素材...", action: nil, keyEquivalent: "")
+            uploadItem.representedObject = "__upload_local_asset__"
+            actionPopup.menu?.addItem(uploadItem)
             if let selected = button.actionAssetID,
                let item = actionPopup.itemArray.first(where: { ($0.representedObject as? String) == selected }) {
                 actionPopup.select(item)
@@ -893,6 +898,8 @@ final class AppKitControlPanelView: NSView {
             uploadInteractionActionAsset(interactionID: sender.identifierValue)
             return
         }
+        // 保存后刷新界面确保最后一个交互项也能正常显示选中状态
+        requestRebuildTabs()
     }
 
     private func uploadInteractionActionAsset(interactionID: String) {

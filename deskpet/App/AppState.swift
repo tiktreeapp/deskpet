@@ -164,6 +164,10 @@ final class AppState: ObservableObject {
         let allowedExtensions = Set(["webp", "mov"])
         let targetPetID = petID ?? configuration.selectedPetID
 
+        try? DeskPetDirectories.ensureCreated()
+        let targetPetFolder = DeskPetDirectories.localPetAssets.appendingPathComponent(targetPetID)
+        try? FileManager.default.createDirectory(at: targetPetFolder, withIntermediateDirectories: true)
+
         updateConfiguration { config in
             for sourceURL in urls {
                 let fileExtension = sourceURL.pathExtension.lowercased()
@@ -173,16 +177,16 @@ final class AppState: ObservableObject {
 
                 let id = UUID().uuidString
                 let playable: (fileName: String, kind: PetAssetKind, sourceFileName: String?, sourceRelativePath: String?)
+
                 do {
-                    try DeskPetDirectories.ensureCreated()
                     if fileExtension == "mov" {
                         let destinationFileName = "\(id).webp"
-                        let destinationURL = DeskPetDirectories.localPetAssets.appendingPathComponent(destinationFileName)
+                        let destinationURL = targetPetFolder.appendingPathComponent(destinationFileName)
                         try Self.convertMOVToAnimatedWebP(sourceURL: sourceURL, destinationURL: destinationURL) { _ in }
                         playable = (destinationFileName, .image, nil, nil)
                     } else {
                         let sourceFileName = "\(id).\(fileExtension)"
-                        let sourceURLInLibrary = DeskPetDirectories.localPetAssets.appendingPathComponent(sourceFileName)
+                        let sourceURLInLibrary = targetPetFolder.appendingPathComponent(sourceFileName)
                         if FileManager.default.fileExists(atPath: sourceURLInLibrary.path) {
                             try FileManager.default.removeItem(at: sourceURLInLibrary)
                         }
@@ -194,7 +198,6 @@ final class AppState: ObservableObject {
                         )
                     }
                 } catch {
-                    floatingPetViewModel.showBubble("素材上传失败：\(sourceURL.lastPathComponent)")
                     continue
                 }
 
@@ -202,9 +205,9 @@ final class AppState: ObservableObject {
                     PetAsset(
                         id: id,
                         petID: targetPetID,
-                        name: sourceURL.lastPathComponent,
+                        name: sourceURL.deletingPathExtension().lastPathComponent,
                         fileName: playable.fileName,
-                        relativePath: "Pets/Local/\(playable.fileName)",
+                        relativePath: "Pets/Local/\(targetPetID)/\(playable.fileName)",
                         kind: playable.kind,
                         isBundled: false,
                         sourceFileName: playable.sourceFileName,
@@ -235,13 +238,16 @@ final class AppState: ObservableObject {
 
         do {
             try DeskPetDirectories.ensureCreated()
+            let targetPetFolder = DeskPetDirectories.localPetAssets.appendingPathComponent(targetPetID)
+            try? FileManager.default.createDirectory(at: targetPetFolder, withIntermediateDirectories: true)
+            
             progress("上传中…", 0.15)
 
             let playable: (fileName: String, kind: PetAssetKind, sourceFileName: String?, sourceRelativePath: String?)
             let previewURL: URL
             if fileExtension == "mov" {
                 let destinationFileName = "\(id).webp"
-                let destinationURL = DeskPetDirectories.localPetAssets.appendingPathComponent(destinationFileName)
+                let destinationURL = targetPetFolder.appendingPathComponent(destinationFileName)
 
                 progress("上传完成，开始CoreML抠图与转换…", 0.35)
                 try await Task.detached(priority: .userInitiated) {
@@ -256,7 +262,7 @@ final class AppState: ObservableObject {
                 previewURL = destinationURL
             } else {
                 let sourceFileName = "\(id).\(fileExtension)"
-                let sourceURLInLibrary = DeskPetDirectories.localPetAssets.appendingPathComponent(sourceFileName)
+                let sourceURLInLibrary = targetPetFolder.appendingPathComponent(sourceFileName)
                 if FileManager.default.fileExists(atPath: sourceURLInLibrary.path) {
                     try FileManager.default.removeItem(at: sourceURLInLibrary)
                 }
@@ -277,7 +283,7 @@ final class AppState: ObservableObject {
                         petID: targetPetID,
                         name: sourceURL.deletingPathExtension().lastPathComponent,
                         fileName: playable.fileName,
-                        relativePath: "Pets/Local/\(playable.fileName)",
+                        relativePath: "Pets/Local/\(targetPetID)/\(playable.fileName)",
                         kind: playable.kind,
                         isBundled: false,
                         sourceFileName: playable.sourceFileName,
@@ -697,9 +703,10 @@ final class AppState: ObservableObject {
         let bytesPerRow = width * bytesPerPixel
         let bitsPerComponent = 8
         
-        var data = [UInt8](repeating: 0, count: height * bytesPerRow)
+        // 必须传 nil 让 CGContext 自己管理内存，否则由于 CGImage 的延迟渲染特性，
+        // 函数结束时局部的 Swift 数组会被销毁，导致野指针和 PAC Signature 崩溃。
         guard let context = CGContext(
-            data: &data,
+            data: nil,
             width: width,
             height: height,
             bitsPerComponent: bitsPerComponent,
@@ -709,6 +716,10 @@ final class AppState: ObservableObject {
         ) else { return image }
         
         context.draw(image, in: CGRect(x: 0, y: 0, width: width, height: height))
+        
+        // 获取底层内存指针
+        guard let rawData = context.data else { return image }
+        let data = rawData.bindMemory(to: UInt8.self, capacity: height * bytesPerRow)
         
         // 1. 从四角检测背景色倾向
         let cornerSize = max(2, min(width, height) / 20)
