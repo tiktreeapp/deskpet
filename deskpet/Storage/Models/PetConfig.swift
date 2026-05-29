@@ -271,7 +271,7 @@ struct PetConfiguration: Codable, Equatable {
                 petID: "default-pet",
                 name: "默认猫猫",
                 fileName: "default.webp",
-                relativePath: "assets/default.webp",
+                relativePath: "Resources/DefaultPet/default.webp",
                 kind: .image,
                 isBundled: true,
                 sourceFileName: nil,

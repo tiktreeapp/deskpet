@@ -8,6 +8,8 @@ import AppKit
 @MainActor
 final class ControlPanelWindowController: NSWindowController {
     static let shared = ControlPanelWindowController()
+    private weak var boundAppState: AppState?
+    private var panelView: AppKitControlPanelView?
 
     private init() {
         let window = NSWindow(
@@ -30,8 +32,13 @@ final class ControlPanelWindowController: NSWindowController {
     }
 
     func show(appState: AppState) {
-        window?.contentView = AppKitControlPanelView(appState: appState)
+        if panelView == nil || boundAppState !== appState {
+            panelView = AppKitControlPanelView(appState: appState)
+            boundAppState = appState
+            window?.contentView = panelView
+        }
         window?.setContentSize(NSSize(width: 680, height: 700))
+        window?.orderFrontRegardless()
         window?.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
     }

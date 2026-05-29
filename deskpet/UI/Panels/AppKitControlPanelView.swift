@@ -13,6 +13,14 @@ final class AppKitControlPanelView: NSView {
     private var cancellables = Set<AnyCancellable>()
     private let petSizeValueLabel = NSTextField(labelWithString: "")
     private let messageDurationValueLabel = NSTextField(labelWithString: "")
+    private var pendingUploadURL: URL?
+    private var pendingConvertedWebP: ConvertedWebPResult?
+    private var pendingConvertedPetID: String?
+    private var uploadProgressValue: Double = 0
+    private var uploadProgressMessage: String = "等待上传"
+    private var lastProgressRefreshTime: TimeInterval = 0
+    private var isRebuildingTabs = false
+    private var hasPendingRebuildRequest = false
 
     init(appState: AppState) {
         self.appState = appState
@@ -40,6 +48,11 @@ final class AppKitControlPanelView: NSView {
     }
 
     private func rebuildTabs() {
+        guard !isRebuildingTabs else {
+            hasPendingRebuildRequest = true
+            return
+        }
+        isRebuildingTabs = true
         let selectedIdentifier = tabView.selectedTabViewItem?.identifier as? String
         tabView.tabViewItems.forEach(tabView.removeTabViewItem)
 
@@ -51,6 +64,19 @@ final class AppKitControlPanelView: NSView {
         if let selectedIdentifier,
            let item = tabView.tabViewItems.first(where: { $0.identifier as? String == selectedIdentifier }) {
             tabView.selectTabViewItem(item)
+        }
+        isRebuildingTabs = false
+        if hasPendingRebuildRequest {
+            hasPendingRebuildRequest = false
+            DispatchQueue.main.async { [weak self] in
+                self?.rebuildTabs()
+            }
+        }
+    }
+
+    private func requestRebuildTabs() {
+        DispatchQueue.main.async { [weak self] in
+            self?.rebuildTabs()
         }
     }
 
@@ -75,10 +101,48 @@ final class AppKitControlPanelView: NSView {
         headerRow.addArrangedSubview(label("素材管理", font: .systemFont(ofSize: 18, weight: .semibold)))
         headerRow.addArrangedSubview(spacer())
         headerRow.addArrangedSubview(NSButton(title: "添加宠物", target: self, action: #selector(addPet)))
-        headerRow.addArrangedSubview(NSButton(title: "上传素材", target: self, action: #selector(importAssets)))
+        headerRow.addArrangedSubview(NSButton(title: "上传webp视频", target: self, action: #selector(importWebPAssets)))
+        headerRow.addArrangedSubview(NSButton(title: "上传Gif素材", target: self, action: #selector(importGIFAssets)))
+        headerRow.addArrangedSubview(NSButton(title: "上传mov并抠除背景", target: self, action: #selector(importAssets)))
         root.addArrangedSubview(headerRow)
 
-        root.addArrangedSubview(label("支持格式：webp、mp4。上传时可选择归属宠物，默认当前选中宠物。"))
+        root.addArrangedSubview(label("请上传不超过3秒的mov格式视频"))
+        root.addArrangedSubview(label("提示：iPhone拍摄视频默认mov格式；将转换为透明webp动画。"))
+
+        let uploadStatusBox = NSBox()
+        uploadStatusBox.title = ""
+        let uploadContent = verticalContainer()
+        uploadContent.edgeInsets = NSEdgeInsets(top: 10, left: 10, bottom: 10, right: 10)
+
+        uploadContent.addArrangedSubview(label("上传mov", font: .systemFont(ofSize: 13, weight: .semibold)))
+        let preview = PetMediaPlaybackView()
+        preview.translatesAutoresizingMaskIntoConstraints = false
+        preview.widthAnchor.constraint(equalToConstant: 120).isActive = true
+        preview.heightAnchor.constraint(equalToConstant: 120).isActive = true
+        if let pendingConvertedWebP {
+            preview.load(url: pendingConvertedWebP.fileURL, fileExtension: pendingConvertedWebP.fileURL.pathExtension.lowercased())
+        } else if let pendingUploadURL {
+            preview.loadThumbnail(url: pendingUploadURL, fileExtension: pendingUploadURL.pathExtension.lowercased())
+        } else {
+            preview.showPlaceholder(label: "预览")
+        }
+        uploadContent.addArrangedSubview(preview)
+
+        let progressLabel = label(uploadProgressMessage)
+        progressLabel.lineBreakMode = .byTruncatingMiddle
+        uploadContent.addArrangedSubview(progressLabel)
+        let progressBar = NSProgressIndicator()
+        progressBar.isIndeterminate = false
+        progressBar.minValue = 0
+        progressBar.maxValue = 1
+        progressBar.doubleValue = min(max(uploadProgressValue, 0), 1)
+        uploadContent.addArrangedSubview(progressBar)
+        if shouldShowAddButtonForPendingPreview() {
+            let addButton = NSButton(title: "添加到素材列表", target: self, action: #selector(addPendingConvertedAsset))
+            uploadContent.addArrangedSubview(addButton)
+        }
+        uploadStatusBox.contentView = uploadContent
+        root.addArrangedSubview(uploadStatusBox)
 
         let petsRow = NSStackView()
         petsRow.orientation = .horizontal
@@ -92,7 +156,7 @@ final class AppKitControlPanelView: NSView {
                 target: self,
                 action: #selector(selectPet(_:))
             )
-            button.isEnabled = appState.configuration.selectedPetID != pet.id
+            button.isEnabled = true
             petsRow.addArrangedSubview(button)
         }
         petsRow.addArrangedSubview(spacer())
@@ -284,7 +348,6 @@ final class AppKitControlPanelView: NSView {
             let row = NSStackView()
             row.orientation = .horizontal
             row.spacing = 8
-            row.addArrangedSubview(label(message.enabled ? "启用" : "停用"))
             row.addArrangedSubview(label(message.text))
             row.addArrangedSubview(spacer())
 
@@ -410,15 +473,193 @@ final class AppKitControlPanelView: NSView {
         let panel = NSOpenPanel()
         panel.allowsMultipleSelection = true
         panel.canChooseDirectories = false
-        panel.message = "支持上传 webp、mp4 素材。上传后只添加到列表，不会自动切换；请手动点击切换更新桌面宠物。"
+        panel.message = "请上传不超过3秒的mov格式视频，系统将转换为透明webp动画"
         panel.prompt = "上传素材"
-        panel.allowedFileTypes = ["webp", "mp4"]
+        panel.allowedFileTypes = ["mov"]
         panel.begin { [weak self] response in
             guard response == .OK else { return }
             Task { @MainActor in
-                self?.appState.importAssets(from: panel.urls, petID: selectedPet.id)
-                self?.rebuildTabs()
+                guard let self else { return }
+                for fileURL in panel.urls {
+                    self.pendingUploadURL = fileURL
+                    self.pendingConvertedWebP = nil
+                    self.pendingConvertedPetID = nil
+                    self.uploadProgressValue = 0.05
+                    self.uploadProgressMessage = "准备上传：\(fileURL.lastPathComponent)"
+                    self.requestRebuildTabs()
+
+                    let converted = await self.appState.convertMOVToWebMOnly(from: fileURL) { [weak self] message, value in
+                        guard let self else { return }
+                        self.uploadProgressMessage = message
+                        self.uploadProgressValue = value
+                        self.refreshProgressUIIfNeeded(force: value >= 1.0)
+                    }
+                    if let converted {
+                        self.pendingConvertedWebP = converted
+                        self.pendingConvertedPetID = selectedPet.id
+                        self.pendingUploadURL = converted.fileURL
+                        self.uploadProgressMessage = "转换完成：\(converted.fileURL.lastPathComponent)，请点击“添加到素材列表”"
+                        self.uploadProgressValue = 1
+                    } else {
+                        self.uploadProgressMessage = "转换失败：未生成可用素材"
+                        self.uploadProgressValue = 0
+                    }
+                    self.requestRebuildTabs()
+                }
+                self.uploadProgressMessage = "全部处理完成"
+                if self.pendingConvertedWebP == nil {
+                    self.uploadProgressValue = 1
+                }
+                self.requestRebuildTabs()
             }
+        }
+    }
+
+    @objc private func importWebPAssets() {
+        guard let selectedPet = selectPetForUpload() else {
+            return
+        }
+
+        let panel = NSOpenPanel()
+        panel.allowsMultipleSelection = true
+        panel.canChooseDirectories = false
+        panel.message = "请选择 webp 视频素材"
+        panel.prompt = "上传webp"
+        panel.allowedFileTypes = ["webp"]
+        panel.begin { [weak self] response in
+            guard response == .OK else { return }
+            Task { @MainActor in
+                guard let self else { return }
+                for fileURL in panel.urls {
+                    self.pendingUploadURL = fileURL
+                    self.pendingConvertedWebP = nil
+                    self.pendingConvertedPetID = selectedPet.id
+                    self.uploadProgressValue = 0.05
+                    self.uploadProgressMessage = "准备上传：\(fileURL.lastPathComponent)"
+                    self.requestRebuildTabs()
+
+                    let result = await self.appState.importAsset(from: fileURL, petID: selectedPet.id) { [weak self] message, value in
+                        guard let self else { return }
+                        self.uploadProgressMessage = message
+                        self.uploadProgressValue = value
+                        self.refreshProgressUIIfNeeded(force: value >= 1.0)
+                    }
+
+                    if let result {
+                        self.appState.selectPet(id: selectedPet.id)
+                        self.appState.selectAsset(id: result.assetID)
+                        self.pendingUploadURL = result.previewURL
+                        self.uploadProgressMessage = "上传完成：\(fileURL.lastPathComponent)"
+                        self.uploadProgressValue = 1.0
+                    } else {
+                        self.uploadProgressMessage = "上传失败：\(fileURL.lastPathComponent)"
+                        self.uploadProgressValue = 0
+                    }
+                    self.requestRebuildTabs()
+                }
+                self.uploadProgressMessage = "全部处理完成"
+                self.requestRebuildTabs()
+            }
+        }
+    }
+
+    @objc private func importGIFAssets() {
+        guard let selectedPet = selectPetForUpload() else {
+            return
+        }
+
+        let panel = NSOpenPanel()
+        panel.allowsMultipleSelection = true
+        panel.canChooseDirectories = false
+        panel.message = "请选择 GIF 动画素材"
+        panel.prompt = "上传GIF"
+        panel.allowedFileTypes = ["gif"]
+        panel.begin { [weak self] response in
+            guard response == .OK else { return }
+            Task { @MainActor in
+                guard let self else { return }
+                for fileURL in panel.urls {
+                    self.pendingUploadURL = fileURL
+                    self.pendingConvertedWebP = nil
+                    self.pendingConvertedPetID = selectedPet.id
+                    self.uploadProgressValue = 0.05
+                    self.uploadProgressMessage = "准备上传：\(fileURL.lastPathComponent)"
+                    self.requestRebuildTabs()
+
+                    let result = await self.appState.importAsset(from: fileURL, petID: selectedPet.id) { [weak self] message, value in
+                        guard let self else { return }
+                        self.uploadProgressMessage = message
+                        self.uploadProgressValue = value
+                        self.refreshProgressUIIfNeeded(force: value >= 1.0)
+                    }
+
+                    if let result {
+                        self.appState.selectPet(id: selectedPet.id)
+                        self.appState.selectAsset(id: result.assetID)
+                        self.pendingUploadURL = result.previewURL
+                        self.uploadProgressMessage = "上传完成：\(fileURL.lastPathComponent)"
+                        self.uploadProgressValue = 1.0
+                    } else {
+                        self.uploadProgressMessage = "上传失败：\(fileURL.lastPathComponent)"
+                        self.uploadProgressValue = 0
+                    }
+                    self.requestRebuildTabs()
+                }
+                self.uploadProgressMessage = "全部处理完成"
+                self.requestRebuildTabs()
+            }
+        }
+    }
+
+    @objc private func addPendingConvertedAsset() {
+        let pendingResult: ConvertedWebPResult
+        if let pendingConvertedWebP {
+            pendingResult = pendingConvertedWebP
+        } else if let pendingUploadURL,
+                  ["webp", "webm"].contains(pendingUploadURL.pathExtension.lowercased()),
+                  FileManager.default.fileExists(atPath: pendingUploadURL.path) {
+            pendingResult = ConvertedWebPResult(
+                fileURL: pendingUploadURL,
+                displayName: pendingUploadURL.deletingPathExtension().lastPathComponent
+            )
+        } else {
+            uploadProgressMessage = "未检测到可添加的转换文件"
+            uploadProgressValue = 0
+            requestRebuildTabs()
+            return
+        }
+        let targetPetID = pendingConvertedPetID ?? appState.configuration.selectedPetID
+        guard let assetID = appState.addConvertedAssetToList(result: pendingResult, petID: targetPetID) else {
+            uploadProgressMessage = "添加失败：转换文件不存在"
+            uploadProgressValue = 0
+            requestRebuildTabs()
+            return
+        }
+
+        appState.selectPet(id: targetPetID)
+        appState.selectAsset(id: assetID)
+        uploadProgressMessage = "已添加到素材列表"
+        uploadProgressValue = 1
+        self.pendingConvertedWebP = nil
+        self.pendingConvertedPetID = nil
+        requestRebuildTabs()
+    }
+
+    private func shouldShowAddButtonForPendingPreview() -> Bool {
+        if pendingConvertedWebP != nil {
+            return true
+        }
+        guard let pendingUploadURL else { return false }
+        return ["webp", "webm"].contains(pendingUploadURL.pathExtension.lowercased())
+    }
+
+    private func refreshProgressUIIfNeeded(force: Bool) {
+        // 防止上传/转换时高频重建整个 tab 树触发 AppKit 生命周期崩溃（PAC）
+        // 这里仅记录节流时间，不在进度回调里触发全量重建。
+        guard window != nil else { return }
+        let now = Date().timeIntervalSince1970
+        if force || now - lastProgressRefreshTime > 0.8 {
+            lastProgressRefreshTime = now
         }
     }
 
@@ -735,6 +976,8 @@ final class AssetRowView: NSView {
     private let detailLabel = NSTextField(labelWithString: "")
     private var isSelected: Bool
     private var isSwitching = false
+    private var mediaWidthConstraint: NSLayoutConstraint?
+    private var mediaHeightConstraint: NSLayoutConstraint?
 
     var assetID: String {
         asset.id
@@ -775,6 +1018,7 @@ final class AssetRowView: NSView {
         row.orientation = .horizontal
         row.alignment = .centerY
         row.spacing = 12
+        row.distribution = .fill
         row.translatesAutoresizingMaskIntoConstraints = false
         addSubview(row)
 
@@ -794,7 +1038,10 @@ final class AssetRowView: NSView {
         let mediaWidth = mediaView.widthAnchor.constraint(equalToConstant: 76)
         mediaWidth.priority = .defaultHigh
         mediaWidth.isActive = true
-        mediaView.heightAnchor.constraint(equalToConstant: 76).isActive = true
+        self.mediaWidthConstraint = mediaWidth
+        let mediaHeight = mediaView.heightAnchor.constraint(equalToConstant: 76)
+        mediaHeight.isActive = true
+        self.mediaHeightConstraint = mediaHeight
         row.addArrangedSubview(mediaView)
 
         let info = NSStackView()
@@ -817,21 +1064,32 @@ final class AssetRowView: NSView {
         info.addArrangedSubview(detailLabel)
 
         row.addArrangedSubview(info)
-        row.addArrangedSubview(spacer())
 
-        row.addArrangedSubview(switchButton)
-
+        let actions = NSStackView()
+        actions.orientation = .horizontal
+        actions.alignment = .centerY
+        actions.spacing = 8
+        actions.setContentHuggingPriority(.required, for: .horizontal)
+        actions.setContentCompressionResistancePriority(.required, for: .horizontal)
+        actions.addArrangedSubview(switchButton)
         let deleteButton = IdentifiedButton(title: "删除", identifierValue: asset.id, target: target, action: #selector(AppKitControlPanelView.deleteAsset(_:)))
         deleteButton.isEnabled = !asset.isBundled
-        row.addArrangedSubview(deleteButton)
+        actions.addArrangedSubview(deleteButton)
+        row.addArrangedSubview(actions)
     }
 
     private func loadMedia() {
+        mediaView.isHidden = false
+        mediaWidthConstraint?.constant = 76
+        mediaHeightConstraint?.constant = 76
+
         guard let url = resolver.url(for: asset) else {
             mediaView.showPlaceholder(label: "缺失")
             return
         }
 
+        // 性能优化：素材较多时，避免列表全量同时播放解码导致打开面板变慢。
+        // 仅当前选中素材播放，其他素材只显示缩略图。
         if isSelected {
             mediaView.load(url: url, fileExtension: asset.fileExtension)
         } else {
@@ -846,7 +1104,15 @@ final class AssetRowView: NSView {
         isSwitching = false
 
         applyButtonState()
-        detailLabel.stringValue = ".\(asset.displayExtension)  \(isSelected ? "当前播放" : "首帧预览")"
+        let previewText: String
+        if asset.fileExtension == "webp" {
+            previewText = "动画预览"
+        } else if asset.fileExtension == "webm" {
+            previewText = isSelected ? "当前播放" : "视频预览"
+        } else {
+            previewText = "视频预览"
+        }
+        detailLabel.stringValue = ".\(asset.displayExtension)  \(previewText)"
         layer?.backgroundColor = isSelected
             ? NSColor.selectedControlColor.withAlphaComponent(0.14).cgColor
             : NSColor.controlBackgroundColor.withAlphaComponent(0.72).cgColor
@@ -874,11 +1140,6 @@ final class AssetRowView: NSView {
         switchButton.isEnabled = !isSelected
     }
 
-    private func spacer() -> NSView {
-        let view = NSView()
-        view.setContentHuggingPriority(.defaultLow, for: .horizontal)
-        return view
-    }
 }
 
 final class IdentifiedButton: NSButton {

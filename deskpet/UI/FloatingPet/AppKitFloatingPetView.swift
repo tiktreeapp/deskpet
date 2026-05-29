@@ -199,6 +199,18 @@ final class AppKitFloatingPetView: NSView {
 
         loadedMediaURL = url
         mediaView.load(url: url, fileExtension: assetToLoad.fileExtension)
+
+        // Sprite化第一版：预热同分组下一素材，减少切换时首帧等待
+        prewarmNextAsset(after: assetToLoad)
+    }
+
+    private func prewarmNextAsset(after current: PetAsset) {
+        let candidates = viewModel.configuration.assets.filter { $0.petID == current.petID }
+        guard !candidates.isEmpty,
+              let idx = candidates.firstIndex(where: { $0.id == current.id }) else { return }
+        let next = candidates[(idx + 1) % candidates.count]
+        guard let nextURL = resolver.url(for: next) else { return }
+        PetMediaPlaybackView.prewarm(url: nextURL, fileExtension: next.fileExtension)
     }
 
     private func refreshLayout() {
@@ -302,8 +314,9 @@ final class PetMediaPlaybackView: NSView {
     private var endObserver: NSObjectProtocol?
     private var statusObserver: NSKeyValueObservation?
 
-    private static var cachedURL: URL?
-    private static var cachedFrames: [Frame] = []
+    private static var frameCache: [URL: [Frame]] = [:]
+    private static var frameCacheOrder: [URL] = []
+    private static let maxCachedAssets = 8
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
@@ -334,12 +347,20 @@ final class PetMediaPlaybackView: NSView {
 
         switch fileExtension {
         case "webp":
-            loadWebP(url: url)
+            loadAnimatedImage(url: url, label: "WEBP")
+        case "gif":
+            loadAnimatedImage(url: url, label: "GIF")
         case "webm", "mp4", "mov":
             loadVideo(url: url)
         default:
             showPlaceholder(label: fileExtension.uppercased())
         }
+    }
+
+    static func prewarm(url: URL, fileExtension: String) {
+        let ext = fileExtension.lowercased()
+        guard ext == "webp" || ext == "gif" else { return }
+        _ = loadFrames(from: url)
     }
 
     func showPlaceholder(label: String) {
@@ -353,6 +374,8 @@ final class PetMediaPlaybackView: NSView {
         switch fileExtension {
         case "webp":
             imageLayer.contents = Self.firstImage(from: url) ?? Self.placeholderImage(label: "WEBP")
+        case "gif":
+            imageLayer.contents = Self.firstImage(from: url) ?? Self.placeholderImage(label: "GIF")
         case "webm", "mp4", "mov":
             loadVideoThumbnail(url: url, label: fileExtension.uppercased())
         default:
@@ -360,11 +383,11 @@ final class PetMediaPlaybackView: NSView {
         }
     }
 
-    private func loadWebP(url: URL) {
+    private func loadAnimatedImage(url: URL, label: String) {
         let loadedFrames = Self.loadFrames(from: url)
 
         guard !loadedFrames.isEmpty else {
-            showPlaceholder(label: "WEBP")
+            showPlaceholder(label: label)
             return
         }
 
@@ -383,7 +406,7 @@ final class PetMediaPlaybackView: NSView {
         let playerItem = AVPlayerItem(url: url)
         let player = AVPlayer(playerItem: playerItem)
         player.actionAtItemEnd = .none
-        imageLayer.contents = Self.placeholderImage(label: "加载中")
+        imageLayer.contents = nil
 
         let layer = AVPlayerLayer(player: player)
         layer.videoGravity = .resizeAspect
@@ -404,7 +427,7 @@ final class PetMediaPlaybackView: NSView {
                 case .failed:
                     self.playerLayer?.removeFromSuperlayer()
                     self.playerLayer = nil
-                    self.imageLayer.contents = Self.placeholderImage(label: "无法播放")
+                    self.imageLayer.contents = nil
                 default:
                     break
                 }
@@ -428,16 +451,16 @@ final class PetMediaPlaybackView: NSView {
         let asset = AVURLAsset(url: url)
         let generator = AVAssetImageGenerator(asset: asset)
         generator.appliesPreferredTrackTransform = true
-        imageLayer.contents = Self.placeholderImage(label: "加载中")
+        imageLayer.contents = nil
 
         if #available(macOS 13.0, *) {
             generator.generateCGImageAsynchronously(for: .zero) { [weak self] image, _, _ in
                 Task { @MainActor in
-                    self?.imageLayer.contents = image ?? Self.placeholderImage(label: label)
+                    self?.imageLayer.contents = image
                 }
             }
         } else {
-            imageLayer.contents = Self.copyVideoThumbnail(generator: generator) ?? Self.placeholderImage(label: label)
+            imageLayer.contents = Self.copyVideoThumbnail(generator: generator)
         }
     }
 
@@ -481,8 +504,9 @@ final class PetMediaPlaybackView: NSView {
     }
 
     private static func loadFrames(from url: URL) -> [Frame] {
-        if cachedURL == url {
-            return cachedFrames
+        if let cached = frameCache[url] {
+            touchCache(url)
+            return cached
         }
 
         guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else {
@@ -498,9 +522,22 @@ final class PetMediaPlaybackView: NSView {
             return Frame(image: image, duration: frameDuration(source: source, index: index))
         }
 
-        cachedURL = url
-        cachedFrames = frames
+        frameCache[url] = frames
+        touchCache(url)
+        trimCacheIfNeeded()
         return frames
+    }
+
+    private static func touchCache(_ url: URL) {
+        frameCacheOrder.removeAll { $0 == url }
+        frameCacheOrder.append(url)
+    }
+
+    private static func trimCacheIfNeeded() {
+        while frameCacheOrder.count > maxCachedAssets {
+            let victim = frameCacheOrder.removeFirst()
+            frameCache.removeValue(forKey: victim)
+        }
     }
 
     private static func firstImage(from url: URL) -> CGImage? {
