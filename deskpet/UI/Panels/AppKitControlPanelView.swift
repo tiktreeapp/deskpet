@@ -60,6 +60,7 @@ final class AppKitControlPanelView: NSView {
         addTab(id: "interactions", title: "交互设置", view: interactionsView())
         addTab(id: "idle", title: "闲置消息", view: idleMessagesView())
         addTab(id: "appearance", title: "外观设置", view: appearanceView())
+        addTab(id: "settingsInfo", title: "设置/信息", view: settingsInfoView())
 
         if let selectedIdentifier,
            let item = tabView.tabViewItems.first(where: { $0.identifier as? String == selectedIdentifier }) {
@@ -100,7 +101,6 @@ final class AppKitControlPanelView: NSView {
         headerRow.spacing = 8
         headerRow.addArrangedSubview(label("素材管理", font: .systemFont(ofSize: 18, weight: .semibold)))
         headerRow.addArrangedSubview(spacer())
-        headerRow.addArrangedSubview(NSButton(title: "添加宠物", target: self, action: #selector(addPet)))
         headerRow.addArrangedSubview(NSButton(title: "上传webp视频", target: self, action: #selector(importWebPAssets)))
         headerRow.addArrangedSubview(NSButton(title: "上传Gif素材", target: self, action: #selector(importGIFAssets)))
         headerRow.addArrangedSubview(NSButton(title: "上传mov并抠除背景", target: self, action: #selector(importAssets)))
@@ -142,13 +142,25 @@ final class AppKitControlPanelView: NSView {
             uploadContent.addArrangedSubview(addButton)
         }
         uploadStatusBox.contentView = uploadContent
-        root.addArrangedSubview(uploadStatusBox)
+        uploadStatusBox.widthAnchor.constraint(greaterThanOrEqualToConstant: 170).isActive = true
+
+        let uploadArea = NSStackView()
+        uploadArea.orientation = .horizontal
+        uploadArea.alignment = .top
+        uploadArea.spacing = 12
+        let helpView = assetUploadHelpView()
+        helpView.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        uploadStatusBox.setContentHuggingPriority(.required, for: .horizontal)
+        uploadArea.addArrangedSubview(helpView)
+        uploadArea.addArrangedSubview(spacer())
+        uploadArea.addArrangedSubview(uploadStatusBox)
+        root.addArrangedSubview(uploadArea)
 
         let petsRow = NSStackView()
         petsRow.orientation = .horizontal
         petsRow.alignment = .centerY
         petsRow.spacing = 8
-        petsRow.addArrangedSubview(label("宠物分组"))
+        petsRow.addArrangedSubview(label("宠物分组", font: .systemFont(ofSize: 18, weight: .semibold)))
         for pet in appState.configuration.pets {
             let button = IdentifiedButton(
                 title: appState.configuration.selectedPetID == pet.id ? "已选·\(pet.name)" : pet.name,
@@ -160,6 +172,7 @@ final class AppKitControlPanelView: NSView {
             petsRow.addArrangedSubview(button)
         }
         petsRow.addArrangedSubview(spacer())
+        petsRow.addArrangedSubview(NSButton(title: "添加宠物", target: self, action: #selector(addPet)))
         root.addArrangedSubview(petsRow)
 
         let list = verticalContainer()
@@ -373,7 +386,7 @@ final class AppKitControlPanelView: NSView {
         petSizeValueLabel.stringValue = "猫猫尺寸：\(Int(appState.configuration.appearance.petSize)) px"
         view.addArrangedSubview(petSizeValueLabel)
 
-        let sizeSlider = NSSlider(value: appState.configuration.appearance.petSize, minValue: 120, maxValue: 400, target: self, action: #selector(updatePetSize(_:)))
+        let sizeSlider = NSSlider(value: appState.configuration.appearance.petSize, minValue: 120, maxValue: 1200, target: self, action: #selector(updatePetSize(_:)))
         sizeSlider.isContinuous = true
         view.addArrangedSubview(sizeSlider)
 
@@ -422,6 +435,103 @@ final class AppKitControlPanelView: NSView {
         return emoji.isEmpty ? name : "\(emoji) \(name)"
     }
 
+    private func assetUploadHelpView() -> NSView {
+        let box = NSBox()
+        box.title = ""
+        box.boxType = .custom
+        box.borderType = .lineBorder
+        box.contentViewMargins = NSSize(width: 12, height: 12)
+
+        let content = verticalContainer()
+        content.alignment = .leading
+        content.edgeInsets = NSEdgeInsets(top: 0, left: 0, bottom: 0, right: 0)
+        content.spacing = 6
+
+        let title = label("mov视频准备帮助", font: .systemFont(ofSize: 18, weight: .semibold))
+        title.textColor = .systemBlue
+        title.alignment = .left
+        title.setContentHuggingPriority(.required, for: .horizontal)
+        content.addArrangedSubview(title)
+
+        let helpLines: [(String, NSFont)] = [
+            ("1、mov视频拍摄或AI生成", .systemFont(ofSize: 13, weight: .semibold)),
+            ("1）iPhone拍摄优先纯色或简单背景，方便抠除背景；", .systemFont(ofSize: 13)),
+            ("2）通过1-2张宠物照片，AI生成多个<=3秒视频；", .systemFont(ofSize: 13)),
+            ("设置中获取开发者联系方式支持定制", .systemFont(ofSize: 13)),
+            ("2、使用剪映智能抠除视频背景", .systemFont(ofSize: 13, weight: .semibold)),
+            ("1）导入视频到剪映，剪辑每个动作视频<=3秒", .systemFont(ofSize: 13)),
+            ("2）抠像--智能抠像，抠的不准可通过自定义抠像弥补", .systemFont(ofSize: 13)),
+            ("3）抠像描边--单层描边，白色，宽度4-8，适当透明度", .systemFont(ofSize: 13)),
+            ("4）导出--mov--视频编码/Apple ProRes4444--保存", .systemFont(ofSize: 13)),
+            ("3、“上传mov并扣除背景”，耐心等待转换、添加", .systemFont(ofSize: 13, weight: .semibold))
+        ]
+
+        for (text, font) in helpLines {
+            content.addArrangedSubview(wrappingLabel(text, font: font))
+        }
+
+        box.contentView = content
+        return box
+    }
+
+    private func settingsInfoView() -> NSView {
+        let content = verticalContainer()
+        content.spacing = 12
+
+        content.addArrangedSubview(label("设置/信息", font: .systemFont(ofSize: 18, weight: .semibold)))
+        content.addArrangedSubview(settingsMenuGroupView())
+
+        return content
+    }
+
+    private func settingsMenuGroupView() -> NSView {
+        let group = NSView()
+        group.wantsLayer = true
+        group.layer?.backgroundColor = NSColor.controlBackgroundColor.withAlphaComponent(0.68).cgColor
+        group.layer?.cornerRadius = 14
+
+        let stack = NSStackView()
+        stack.orientation = .vertical
+        stack.alignment = .width
+        stack.spacing = 0
+        stack.translatesAutoresizingMaskIntoConstraints = false
+        group.addSubview(stack)
+
+        let menuItems: [(String, String, SettingsInfoAction)] = [
+            ("square.and.arrow.up", "分享软件给喜欢宠物的朋友", .share),
+            ("star.fill", "好评鼓励开发者", .rate),
+            ("pawprint.fill", "联系开发者定制宠物", .contact),
+            ("doc.text.fill", "用户支持协议", .supportAgreement),
+            ("lock.shield.fill", "用户隐私协议", .privacyAgreement)
+        ]
+
+        for (index, item) in menuItems.enumerated() {
+            let row = SettingsInfoRowView(
+                symbolName: item.0,
+                title: item.1,
+                actionType: item.2,
+                target: self,
+                action: #selector(handleSettingsInfoAction(_:))
+            )
+            stack.addArrangedSubview(row)
+
+            if index < menuItems.count - 1 {
+                let separator = NSBox()
+                separator.boxType = .separator
+                stack.addArrangedSubview(separator)
+            }
+        }
+
+        NSLayoutConstraint.activate([
+            stack.leadingAnchor.constraint(equalTo: group.leadingAnchor),
+            stack.trailingAnchor.constraint(equalTo: group.trailingAnchor),
+            stack.topAnchor.constraint(equalTo: group.topAnchor),
+            stack.bottomAnchor.constraint(equalTo: group.bottomAnchor)
+        ])
+
+        return group
+    }
+
     private func verticalContainer() -> NSStackView {
         let stack = NSStackView()
         stack.orientation = .vertical
@@ -461,6 +571,15 @@ final class AppKitControlPanelView: NSView {
         let label = NSTextField(labelWithString: text)
         label.font = font
         label.lineBreakMode = .byTruncatingTail
+        return label
+    }
+
+    private func wrappingLabel(_ text: String, font: NSFont = .systemFont(ofSize: 13)) -> NSTextField {
+        let label = label(text, font: font)
+        label.alignment = .left
+        label.lineBreakMode = .byWordWrapping
+        label.maximumNumberOfLines = 0
+        label.setContentHuggingPriority(.required, for: .horizontal)
         return label
     }
 
@@ -518,6 +637,32 @@ final class AppKitControlPanelView: NSView {
                 self.requestRebuildTabs()
             }
         }
+    }
+
+    @objc private func handleSettingsInfoAction(_ sender: SettingsInfoRowView) {
+        switch sender.actionType {
+        case .share:
+            showInfoAlert(title: "分享软件", message: "把 DeskPet 分享给喜欢宠物的朋友，一起养一只桌面小宠物。")
+        case .rate:
+            showInfoAlert(title: "好评鼓励开发者", message: "感谢支持！后续可以在发布渠道中给 DeskPet 留下好评。")
+        case .contact:
+            showInfoAlert(
+                title: "联系开发者定制宠物",
+                message: "微信：xiaomaidedamai\n邮箱：wangxiaoyue2026@hotmail.com"
+            )
+        case .supportAgreement:
+            showInfoAlert(title: "用户支持协议", message: "用户支持协议内容将在正式发布版本中展示。")
+        case .privacyAgreement:
+            showInfoAlert(title: "用户隐私协议", message: "用户隐私协议内容将在正式发布版本中展示。")
+        }
+    }
+
+    private func showInfoAlert(title: String, message: String) {
+        let alert = NSAlert()
+        alert.messageText = title
+        alert.informativeText = message
+        alert.addButton(withTitle: "确定")
+        alert.runModal()
     }
 
     @objc private func importWebPAssets() {
@@ -1164,6 +1309,87 @@ final class IdentifiedButton: NSButton {
     @available(*, unavailable)
     required init?(coder: NSCoder) {
         fatalError("init(coder:) has not been implemented")
+    }
+}
+
+enum SettingsInfoAction {
+    case share
+    case rate
+    case contact
+    case supportAgreement
+    case privacyAgreement
+}
+
+final class SettingsInfoRowView: NSControl {
+    let actionType: SettingsInfoAction
+
+    init(symbolName: String, title: String, actionType: SettingsInfoAction, target: AnyObject?, action: Selector?) {
+        self.actionType = actionType
+        super.init(frame: .zero)
+        self.target = target
+        self.action = action
+        setup(symbolName: symbolName, title: title)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    override var intrinsicContentSize: NSSize {
+        NSSize(width: NSView.noIntrinsicMetric, height: 58)
+    }
+
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool {
+        true
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        sendAction(action, to: target)
+    }
+
+    private func setup(symbolName: String, title: String) {
+        wantsLayer = true
+        layer?.backgroundColor = NSColor.clear.cgColor
+
+        let row = NSStackView()
+        row.orientation = .horizontal
+        row.alignment = .centerY
+        row.spacing = 14
+        row.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(row)
+
+        let icon = NSImageView()
+        icon.image = NSImage(systemSymbolName: symbolName, accessibilityDescription: title)
+        icon.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 18, weight: .semibold)
+        icon.contentTintColor = .secondaryLabelColor
+        icon.translatesAutoresizingMaskIntoConstraints = false
+        icon.widthAnchor.constraint(equalToConstant: 28).isActive = true
+        icon.heightAnchor.constraint(equalToConstant: 28).isActive = true
+        row.addArrangedSubview(icon)
+
+        let titleLabel = NSTextField(labelWithString: title)
+        titleLabel.font = .systemFont(ofSize: 15, weight: .medium)
+        titleLabel.textColor = .labelColor
+        titleLabel.alignment = .left
+        titleLabel.lineBreakMode = .byTruncatingTail
+        titleLabel.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        titleLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        row.addArrangedSubview(titleLabel)
+
+        let chevron = NSTextField(labelWithString: "›")
+        chevron.font = .systemFont(ofSize: 28, weight: .regular)
+        chevron.textColor = .tertiaryLabelColor
+        chevron.alignment = .right
+        chevron.setContentHuggingPriority(.required, for: .horizontal)
+        row.addArrangedSubview(chevron)
+
+        NSLayoutConstraint.activate([
+            row.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 18),
+            row.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -16),
+            row.topAnchor.constraint(equalTo: topAnchor),
+            row.bottomAnchor.constraint(equalTo: bottomAnchor)
+        ])
     }
 }
 

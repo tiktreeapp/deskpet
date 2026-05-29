@@ -134,6 +134,7 @@ final class AppKitFloatingPetView: NSView {
         settingsButton.contentTintColor = .labelColor
         settingsButton.title = " 设置"
         settingsButton.image = NSImage(systemSymbolName: "pawprint.circle", accessibilityDescription: "设置")
+        applyFloatingButtonStyle(settingsButton)
         settingsButton.isHidden = true
         addSubview(settingsButton)
     }
@@ -180,8 +181,20 @@ final class AppKitFloatingPetView: NSView {
             button.target = self
             button.action = #selector(runInteraction(_:))
             button.bezelStyle = .rounded
+            applyFloatingButtonStyle(button)
             buttonStack.addArrangedSubview(button)
         }
+    }
+
+    private func applyFloatingButtonStyle(_ button: NSButton) {
+        button.isBordered = true
+        button.bezelStyle = .rounded
+        button.wantsLayer = true
+        button.layer?.backgroundColor = NSColor.white.cgColor
+        button.layer?.cornerRadius = 7
+        button.layer?.borderWidth = 0
+        button.bezelColor = .white
+        button.contentTintColor = NSColor.black.withAlphaComponent(0.86)
     }
 
     private func refreshMedia(asset: PetAsset? = nil) {
