@@ -53,6 +53,8 @@ struct JSONConfigStore {
         let defaultDir = localDir.appendingPathComponent("默认")
         
         do {
+            try installBundledDefaultAssetsIfNeeded(to: defaultDir)
+
             let items = try fm.contentsOfDirectory(at: localDir, includingPropertiesForKeys: [.isDirectoryKey])
             var looseFiles = [URL]()
             var groupDirs = [URL]()
@@ -83,13 +85,6 @@ struct JSONConfigStore {
             if !fm.fileExists(atPath: defaultDir.path) {
                 try? fm.createDirectory(at: defaultDir, withIntermediateDirectories: true)
                 groupDirs.append(defaultDir)
-                
-                let defaultWebPURL = defaultDir.appendingPathComponent("default.webp")
-                if let bundleURL = Bundle.main.url(forResource: "default", withExtension: "webp", subdirectory: "Resources/DefaultPet") {
-                    try? fm.copyItem(at: bundleURL, to: defaultWebPURL)
-                } else if let fallbackURL = Bundle.main.url(forResource: "default", withExtension: "webp") {
-                    try? fm.copyItem(at: fallbackURL, to: defaultWebPURL)
-                }
             }
             
             var newPets = [PetProfile]()
@@ -149,6 +144,48 @@ struct JSONConfigStore {
         }
         
         return syncedConfig
+    }
+
+    private func installBundledDefaultAssetsIfNeeded(to defaultDir: URL) throws {
+        let fm = FileManager.default
+        try fm.createDirectory(at: defaultDir, withIntermediateDirectories: true)
+
+        let existingAssets = (try? fm.contentsOfDirectory(at: defaultDir, includingPropertiesForKeys: nil)) ?? []
+        if existingAssets.contains(where: { ["webp", "mov", "gif"].contains($0.pathExtension.lowercased()) }) {
+            return
+        }
+
+        guard let bundledDir = bundledDefaultAssetsDirectory() else {
+            return
+        }
+
+        let bundledAssets = (try? fm.contentsOfDirectory(at: bundledDir, includingPropertiesForKeys: nil)) ?? []
+        for assetURL in bundledAssets {
+            guard ["webp", "mov", "gif"].contains(assetURL.pathExtension.lowercased()) else {
+                continue
+            }
+
+            let destinationURL = defaultDir.appendingPathComponent(assetURL.lastPathComponent)
+            if !fm.fileExists(atPath: destinationURL.path) {
+                try? fm.copyItem(at: assetURL, to: destinationURL)
+            }
+        }
+    }
+
+    private func bundledDefaultAssetsDirectory() -> URL? {
+        let candidates = [
+            Bundle.main.resourceURL?
+                .appendingPathComponent("Resources", isDirectory: true)
+                .appendingPathComponent("DefaultPets", isDirectory: true)
+                .appendingPathComponent("默认", isDirectory: true),
+            Bundle.main.resourceURL?
+                .appendingPathComponent("DefaultPets", isDirectory: true)
+                .appendingPathComponent("默认", isDirectory: true)
+        ]
+
+        return candidates.compactMap { $0 }.first {
+            FileManager.default.fileExists(atPath: $0.path)
+        }
     }
 
     private func normalized(_ config: PetConfiguration) -> PetConfiguration {

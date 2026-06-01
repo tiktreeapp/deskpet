@@ -36,6 +36,16 @@ struct PetAssetResolver {
             return localURL
         }
 
+        let legacySupportURL = DeskPetDirectories.legacyApplicationSupport.appendingPathComponent(asset.relativePath)
+        if FileManager.default.fileExists(atPath: legacySupportURL.path) {
+            return legacySupportURL
+        }
+
+        let legacyLocalURL = DeskPetDirectories.legacyLocalPetAssets.appendingPathComponent(asset.fileName)
+        if FileManager.default.fileExists(atPath: legacyLocalURL.path) {
+            return legacyLocalURL
+        }
+
         return nil
     }
 }

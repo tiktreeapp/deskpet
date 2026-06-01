@@ -103,7 +103,7 @@ final class AppKitControlPanelView: NSView {
         headerRow.addArrangedSubview(spacer())
         headerRow.addArrangedSubview(NSButton(title: "上传webp视频", target: self, action: #selector(importWebPAssets)))
         headerRow.addArrangedSubview(NSButton(title: "上传Gif素材", target: self, action: #selector(importGIFAssets)))
-        headerRow.addArrangedSubview(NSButton(title: "上传mov并抠除背景", target: self, action: #selector(importAssets)))
+        headerRow.addArrangedSubview(greenButton(title: "上传mov并抠除背景", action: #selector(importAssets)))
         root.addArrangedSubview(headerRow)
 
         root.addArrangedSubview(label("请上传不超过3秒的mov格式视频"))
@@ -172,7 +172,7 @@ final class AppKitControlPanelView: NSView {
             petsRow.addArrangedSubview(button)
         }
         petsRow.addArrangedSubview(spacer())
-        petsRow.addArrangedSubview(NSButton(title: "添加宠物", target: self, action: #selector(addPet)))
+        petsRow.addArrangedSubview(greenButton(title: "添加宠物", action: #selector(addPet)))
         root.addArrangedSubview(petsRow)
 
         let list = verticalContainer()
@@ -185,16 +185,19 @@ final class AppKitControlPanelView: NSView {
         }
 
         for asset in visibleAssets {
-            list.addArrangedSubview(
-                AssetRowView(
-                    asset: asset,
-                    selectedAssetID: appState.configuration.selectedAssetID,
-                    target: self
-                )
+            let row = AssetRowView(
+                asset: asset,
+                selectedAssetID: appState.configuration.selectedAssetID,
+                target: self
             )
+            row.translatesAutoresizingMaskIntoConstraints = false
+            row.setContentHuggingPriority(.defaultLow, for: .horizontal)
+            row.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+            list.addArrangedSubview(row)
+            row.widthAnchor.constraint(equalTo: list.widthAnchor).isActive = true
         }
 
-        root.addArrangedSubview(scroll(list))
+        root.addArrangedSubview(scroll(list, drawsBackground: false))
         return root
     }
 
@@ -332,8 +335,6 @@ final class AppKitControlPanelView: NSView {
             voiceRow.addArrangedSubview(spacer())
             content.addArrangedSubview(formRow(title: "声音", content: voiceRow, hint: "支持 mp3/wav"))
 
-            content.addArrangedSubview(label("动作持续：\(String(format: "%.1f", button.actionDuration)) 秒"))
-
             box.contentView = content
             box.setContentHuggingPriority(.defaultLow, for: .horizontal)
             box.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
@@ -383,7 +384,7 @@ final class AppKitControlPanelView: NSView {
 
     private func appearanceView() -> NSView {
         let view = verticalContainer()
-        petSizeValueLabel.stringValue = "猫猫尺寸：\(Int(appState.configuration.appearance.petSize)) px"
+        petSizeValueLabel.stringValue = "宠物尺寸：\(Int(appState.configuration.appearance.petSize)) px"
         view.addArrangedSubview(petSizeValueLabel)
 
         let sizeSlider = NSSlider(value: appState.configuration.appearance.petSize, minValue: 120, maxValue: 1200, target: self, action: #selector(updatePetSize(_:)))
@@ -457,7 +458,7 @@ final class AppKitControlPanelView: NSView {
             ("1、mov视频拍摄或AI生成", .systemFont(ofSize: 13, weight: .semibold)),
             ("1）iPhone拍摄优先纯色或简单背景，方便抠除背景；", .systemFont(ofSize: 13)),
             ("2）通过1-2张宠物照片，AI生成多个<=3秒视频；", .systemFont(ofSize: 13)),
-            ("设置中获取开发者联系方式支持定制", .systemFont(ofSize: 13)),
+            ("🐱 设置中获取开发者联系方式支持定制 🐶", .systemFont(ofSize: 13)),
             ("2、使用剪映智能抠除视频背景", .systemFont(ofSize: 13, weight: .semibold)),
             ("1）导入视频到剪映，剪辑每个动作视频<=3秒", .systemFont(ofSize: 13)),
             ("2）抠像--智能抠像，抠的不准可通过自定义抠像弥补", .systemFont(ofSize: 13)),
@@ -475,13 +476,32 @@ final class AppKitControlPanelView: NSView {
     }
 
     private func settingsInfoView() -> NSView {
+        let root = NSView()
+        root.autoresizingMask = [.width, .height]
         let content = verticalContainer()
+        content.alignment = .width
         content.spacing = 12
+        content.translatesAutoresizingMaskIntoConstraints = false
+        root.addSubview(content)
 
-        content.addArrangedSubview(label("设置/信息", font: .systemFont(ofSize: 18, weight: .semibold)))
-        content.addArrangedSubview(settingsMenuGroupView())
+        let title = label("设置/信息", font: .systemFont(ofSize: 18, weight: .semibold))
+        title.alignment = .left
+        content.addArrangedSubview(title)
+        let menuGroup = settingsMenuGroupView()
+        menuGroup.translatesAutoresizingMaskIntoConstraints = false
+        menuGroup.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        menuGroup.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        content.addArrangedSubview(menuGroup)
+        menuGroup.widthAnchor.constraint(equalTo: content.widthAnchor).isActive = true
 
-        return content
+        NSLayoutConstraint.activate([
+            content.leadingAnchor.constraint(equalTo: root.leadingAnchor),
+            content.trailingAnchor.constraint(equalTo: root.trailingAnchor),
+            content.topAnchor.constraint(equalTo: root.topAnchor),
+            content.bottomAnchor.constraint(lessThanOrEqualTo: root.bottomAnchor)
+        ])
+
+        return root
     }
 
     private func settingsMenuGroupView() -> NSView {
@@ -501,6 +521,7 @@ final class AppKitControlPanelView: NSView {
             ("square.and.arrow.up", "分享软件给喜欢宠物的朋友", .share),
             ("star.fill", "好评鼓励开发者", .rate),
             ("pawprint.fill", "联系开发者定制宠物", .contact),
+            ("bell.badge.fill", "软件使用帮助和活动通知", .helpAndActivity),
             ("doc.text.fill", "用户支持协议", .supportAgreement),
             ("lock.shield.fill", "用户隐私协议", .privacyAgreement)
         ]
@@ -541,15 +562,19 @@ final class AppKitControlPanelView: NSView {
         return stack
     }
 
-    private func scroll(_ content: NSView) -> NSView {
+    private func scroll(_ content: NSView, drawsBackground: Bool = true) -> NSView {
         let scrollView = NSScrollView()
         scrollView.translatesAutoresizingMaskIntoConstraints = false
         scrollView.hasVerticalScroller = true
         scrollView.hasHorizontalScroller = false
         scrollView.autohidesScrollers = true
+        scrollView.drawsBackground = drawsBackground
+        scrollView.borderType = .noBorder
 
         let documentView = FlippedDocumentView()
         documentView.translatesAutoresizingMaskIntoConstraints = false
+        documentView.wantsLayer = true
+        documentView.layer?.backgroundColor = NSColor.clear.cgColor
         content.translatesAutoresizingMaskIntoConstraints = false
         documentView.addSubview(content)
         scrollView.documentView = documentView
@@ -587,6 +612,18 @@ final class AppKitControlPanelView: NSView {
         let view = NSView()
         view.setContentHuggingPriority(.defaultLow, for: .horizontal)
         return view
+    }
+
+    private func greenButton(title: String, action: Selector) -> NSButton {
+        let button = NSButton(title: title, target: self, action: action)
+        button.bezelStyle = .rounded
+        button.isBordered = true
+        button.bezelColor = .systemGreen
+        button.wantsLayer = true
+        button.layer?.backgroundColor = NSColor.systemGreen.cgColor
+        button.layer?.cornerRadius = 6
+        button.contentTintColor = .white
+        return button
     }
 
     @objc private func importAssets() {
@@ -642,27 +679,71 @@ final class AppKitControlPanelView: NSView {
     @objc private func handleSettingsInfoAction(_ sender: SettingsInfoRowView) {
         switch sender.actionType {
         case .share:
-            showInfoAlert(title: "分享软件", message: "把 DeskPet 分享给喜欢宠物的朋友，一起养一只桌面小宠物。")
+            let shareText = "DeskPet，让你的猫咪/狗狗等爱宠在电脑桌面随时与你互动，https://apps.apple.com/app/id6768172671"
+            copyToPasteboard(shareText)
+            showInfoAlert(title: "分享软件", message: shareText, buttons: ["已复制", "确定"])
         case .rate:
-            showInfoAlert(title: "好评鼓励开发者", message: "感谢支持！后续可以在发布渠道中给 DeskPet 留下好评。")
+            openAppStoreReviewPage()
         case .contact:
-            showInfoAlert(
-                title: "联系开发者定制宠物",
-                message: "微信：xiaomaidedamai\n邮箱：wangxiaoyue2026@hotmail.com"
-            )
+            showContactDeveloperPanel()
+        case .helpAndActivity:
+            openURL("https://docs.qq.com/doc/DR2dZb2REaVJxR0VJ")
         case .supportAgreement:
-            showInfoAlert(title: "用户支持协议", message: "用户支持协议内容将在正式发布版本中展示。")
+            openURL("https://docs.qq.com/doc/DR1RSY01nUGFWRFB0")
         case .privacyAgreement:
-            showInfoAlert(title: "用户隐私协议", message: "用户隐私协议内容将在正式发布版本中展示。")
+            openURL("https://docs.qq.com/doc/DR1RZdVpQcW9pbFVR")
         }
     }
 
-    private func showInfoAlert(title: String, message: String) {
+    private func showInfoAlert(title: String, message: String, buttons: [String] = ["确定"]) {
         let alert = NSAlert()
         alert.messageText = title
         alert.informativeText = message
+        for button in buttons {
+            alert.addButton(withTitle: button)
+        }
+        alert.runModal()
+    }
+
+    private func copyToPasteboard(_ text: String) {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
+    }
+
+    private func openAppStoreReviewPage() {
+        if let appStoreURL = URL(string: "macappstore://itunes.apple.com/app/id6768172671?action=write-review") {
+            NSWorkspace.shared.open(appStoreURL)
+        } else if let webURL = URL(string: "https://apps.apple.com/app/id6768172671?action=write-review") {
+            NSWorkspace.shared.open(webURL)
+        }
+    }
+
+    private func openURL(_ string: String) {
+        guard let url = URL(string: string) else {
+            return
+        }
+        NSWorkspace.shared.open(url)
+    }
+
+    private func showContactDeveloperPanel() {
+        let alert = NSAlert()
+        alert.messageText = "联系开发者定制宠物"
+        alert.accessoryView = selectableContactTextView()
         alert.addButton(withTitle: "确定")
         alert.runModal()
+    }
+
+    private func selectableContactTextView() -> NSView {
+        let textView = NSTextView(frame: NSRect(x: 0, y: 0, width: 360, height: 74))
+        textView.string = "微信：xiaomaidedamai\n邮箱：wangxiaoyue2026@hotmail.com"
+        textView.font = .systemFont(ofSize: 13)
+        textView.textColor = .labelColor
+        textView.backgroundColor = .clear
+        textView.drawsBackground = false
+        textView.isEditable = false
+        textView.isSelectable = true
+        textView.textContainerInset = NSSize(width: 0, height: 0)
+        return textView
     }
 
     @objc private func importWebPAssets() {
@@ -1102,7 +1183,7 @@ final class AppKitControlPanelView: NSView {
     }
 
     @objc private func updatePetSize(_ sender: NSSlider) {
-        petSizeValueLabel.stringValue = "猫猫尺寸：\(Int(sender.doubleValue)) px"
+        petSizeValueLabel.stringValue = "宠物尺寸：\(Int(sender.doubleValue)) px"
         appState.updateConfiguration { $0.appearance.petSize = sender.doubleValue }
     }
 
@@ -1316,8 +1397,26 @@ enum SettingsInfoAction {
     case share
     case rate
     case contact
+    case helpAndActivity
     case supportAgreement
     case privacyAgreement
+}
+
+final class CopyValueButton: NSButton {
+    let value: String
+
+    init(title: String, value: String, target: AnyObject?, action: Selector?) {
+        self.value = value
+        super.init(frame: .zero)
+        self.title = title
+        self.target = target
+        self.action = action
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
 }
 
 final class SettingsInfoRowView: NSControl {
@@ -1352,43 +1451,44 @@ final class SettingsInfoRowView: NSControl {
         wantsLayer = true
         layer?.backgroundColor = NSColor.clear.cgColor
 
-        let row = NSStackView()
-        row.orientation = .horizontal
-        row.alignment = .centerY
-        row.spacing = 14
-        row.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(row)
-
         let icon = NSImageView()
         icon.image = NSImage(systemSymbolName: symbolName, accessibilityDescription: title)
         icon.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 18, weight: .semibold)
         icon.contentTintColor = .secondaryLabelColor
         icon.translatesAutoresizingMaskIntoConstraints = false
-        icon.widthAnchor.constraint(equalToConstant: 28).isActive = true
-        icon.heightAnchor.constraint(equalToConstant: 28).isActive = true
-        row.addArrangedSubview(icon)
+        addSubview(icon)
 
         let titleLabel = NSTextField(labelWithString: title)
         titleLabel.font = .systemFont(ofSize: 15, weight: .medium)
         titleLabel.textColor = .labelColor
         titleLabel.alignment = .left
         titleLabel.lineBreakMode = .byTruncatingTail
+        titleLabel.translatesAutoresizingMaskIntoConstraints = false
         titleLabel.setContentHuggingPriority(.defaultLow, for: .horizontal)
         titleLabel.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        row.addArrangedSubview(titleLabel)
+        addSubview(titleLabel)
 
         let chevron = NSTextField(labelWithString: "›")
         chevron.font = .systemFont(ofSize: 28, weight: .regular)
         chevron.textColor = .tertiaryLabelColor
         chevron.alignment = .right
+        chevron.translatesAutoresizingMaskIntoConstraints = false
         chevron.setContentHuggingPriority(.required, for: .horizontal)
-        row.addArrangedSubview(chevron)
+        addSubview(chevron)
 
         NSLayoutConstraint.activate([
-            row.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 18),
-            row.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -16),
-            row.topAnchor.constraint(equalTo: topAnchor),
-            row.bottomAnchor.constraint(equalTo: bottomAnchor)
+            icon.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 22),
+            icon.centerYAnchor.constraint(equalTo: centerYAnchor),
+            icon.widthAnchor.constraint(equalToConstant: 28),
+            icon.heightAnchor.constraint(equalToConstant: 28),
+
+            titleLabel.leadingAnchor.constraint(equalTo: icon.trailingAnchor, constant: 14),
+            titleLabel.centerYAnchor.constraint(equalTo: centerYAnchor),
+            titleLabel.trailingAnchor.constraint(lessThanOrEqualTo: chevron.leadingAnchor, constant: -12),
+
+            chevron.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -18),
+            chevron.centerYAnchor.constraint(equalTo: centerYAnchor),
+            chevron.widthAnchor.constraint(equalToConstant: 18)
         ])
     }
 }
