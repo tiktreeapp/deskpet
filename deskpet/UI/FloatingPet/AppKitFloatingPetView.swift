@@ -16,10 +16,15 @@ final class AppKitFloatingPetView: NSView {
     private let bubbleContainer = NSView()
     private let bubbleLabel = NSTextField(labelWithString: "")
     private let buttonStack = NSStackView()
-    private let settingsButton = NSButton(title: "设置", target: nil, action: nil)
+    private let settingsButton = FloatingActionButton(title: "设置", target: nil, action: nil)
+    private let quitButton = FloatingActionButton(title: "退出", target: nil, action: nil)
     private var cancellables = Set<AnyCancellable>()
     private let resolver = PetAssetResolver()
     private var loadedMediaURL: URL?
+    private var prewarmTask: Task<Void, Never>?
+    private static let floatingButtonWidth: CGFloat = 108
+    private static let floatingButtonHeight: CGFloat = 32
+    private static let floatingButtonCornerRadius: CGFloat = 10
 
     init(viewModel: FloatingPetViewModel, controlPanelAction: @escaping () -> Void) {
         self.viewModel = viewModel
@@ -76,6 +81,16 @@ final class AppKitFloatingPetView: NSView {
     }
 
     override func mouseDown(with event: NSEvent) {
+        let clickPoint = convert(event.locationInWindow, from: nil)
+        if !settingsButton.isHidden, settingsButton.frame.contains(clickPoint) {
+            openSettings()
+            return
+        }
+        if !quitButton.isHidden, quitButton.frame.contains(clickPoint) {
+            quitApp()
+            return
+        }
+
         let initialOrigin = window?.frame.origin
         viewModel.setDragging(true)
         window?.performDrag(with: event)
@@ -120,23 +135,34 @@ final class AppKitFloatingPetView: NSView {
         ])
 
         buttonStack.orientation = .vertical
-        buttonStack.alignment = .leading
+        buttonStack.alignment = .width
         buttonStack.spacing = 10
         buttonStack.isHidden = true
         addSubview(buttonStack)
 
         settingsButton.target = self
         settingsButton.action = #selector(openSettings)
-        settingsButton.bezelStyle = .rounded
-        settingsButton.isBordered = true
         settingsButton.imagePosition = .imageLeading
-        settingsButton.alignment = .left
+        settingsButton.imageHugsTitle = true
+        settingsButton.alignment = .center
         settingsButton.contentTintColor = .labelColor
-        settingsButton.title = " 设置"
+        settingsButton.title = "设置"
         settingsButton.image = NSImage(systemSymbolName: "pawprint.circle", accessibilityDescription: "设置")
         applyFloatingButtonStyle(settingsButton)
         settingsButton.isHidden = true
         addSubview(settingsButton)
+
+        quitButton.target = self
+        quitButton.action = #selector(quitApp)
+        quitButton.imagePosition = .imageLeading
+        quitButton.imageHugsTitle = true
+        quitButton.alignment = .center
+        quitButton.contentTintColor = .labelColor
+        quitButton.title = "退出"
+        quitButton.image = NSImage(systemSymbolName: "xmark.circle", accessibilityDescription: "退出")
+        applyFloatingButtonStyle(quitButton)
+        quitButton.isHidden = true
+        addSubview(quitButton)
     }
 
     private func bindViewModel() {
@@ -166,6 +192,13 @@ final class AppKitFloatingPetView: NSView {
             .sink { [weak self] isShowing in
                 self?.buttonStack.isHidden = !isShowing
                 self?.settingsButton.isHidden = !isShowing
+                self?.quitButton.isHidden = !isShowing
+                if isShowing {
+                    self?.prewarmInteractionAssets()
+                } else {
+                    self?.prewarmTask?.cancel()
+                    self?.prewarmTask = nil
+                }
             }
             .store(in: &cancellables)
     }
@@ -177,24 +210,75 @@ final class AppKitFloatingPetView: NSView {
         }
 
         for item in viewModel.configuration.interactionButtons {
-            let button = InteractionActionButton(interactionID: item.id, title: "\(item.emoji) \(item.name)")
+            let button = InteractionActionButton(interactionID: item.id, title: interactionTitle(for: item))
             button.target = self
             button.action = #selector(runInteraction(_:))
-            button.bezelStyle = .rounded
             applyFloatingButtonStyle(button)
+            NSLayoutConstraint.activate([
+                button.widthAnchor.constraint(equalToConstant: Self.floatingButtonWidth),
+                button.heightAnchor.constraint(equalToConstant: Self.floatingButtonHeight)
+            ])
             buttonStack.addArrangedSubview(button)
         }
     }
 
+    private func interactionTitle(for item: InteractionButtonConfig) -> String {
+        let emoji = item.emoji.trimmingCharacters(in: .whitespacesAndNewlines)
+        let name = item.name.trimmingCharacters(in: .whitespacesAndNewlines)
+        if !emoji.isEmpty, name.hasPrefix(emoji) || name.hasPrefix(String(emoji.prefix(1))) {
+            return name
+        }
+        return emoji.isEmpty ? name : "\(emoji) \(name)"
+    }
+
+    private func prewarmInteractionAssets() {
+        prewarmTask?.cancel()
+        let actionAssets = viewModel.configuration.interactionButtons.compactMap { interaction -> PetAsset? in
+            guard let actionAssetID = interaction.actionAssetID else {
+                return nil
+            }
+            return viewModel.configuration.assets.first { $0.id == actionAssetID }
+        }
+
+        prewarmTask = Task { [weak self] in
+            guard let self else { return }
+            for asset in actionAssets where !Task.isCancelled {
+                guard let url = self.resolver.url(for: asset) else {
+                    continue
+                }
+                PetMediaPlaybackView.prewarm(url: url, fileExtension: asset.fileExtension)
+                await Task.yield()
+            }
+        }
+    }
+
     private func applyFloatingButtonStyle(_ button: NSButton) {
-        button.isBordered = true
-        button.bezelStyle = .rounded
+        let title = button.title.trimmingCharacters(in: .whitespaces)
+        button.isBordered = false
+        button.bezelStyle = .regularSquare
+        button.alignment = .center
+        button.controlSize = .regular
+        button.imageHugsTitle = true
+        button.setContentHuggingPriority(.required, for: .horizontal)
+        button.setContentCompressionResistancePriority(.required, for: .horizontal)
         button.wantsLayer = true
         button.layer?.backgroundColor = NSColor.white.cgColor
-        button.layer?.cornerRadius = 7
+        button.layer?.cornerRadius = Self.floatingButtonCornerRadius
         button.layer?.borderWidth = 0
-        button.bezelColor = .white
+        button.layer?.shadowColor = NSColor.black.cgColor
+        button.layer?.shadowOpacity = 0.14
+        button.layer?.shadowOffset = NSSize(width: 0, height: -1)
+        button.layer?.shadowRadius = 5
+        button.layer?.masksToBounds = false
+        button.bezelColor = .clear
         button.contentTintColor = NSColor.black.withAlphaComponent(0.86)
+        button.attributedTitle = NSAttributedString(
+            string: title,
+            attributes: [
+                .font: NSFont.systemFont(ofSize: 14, weight: .semibold),
+                .foregroundColor: NSColor.black.withAlphaComponent(0.86)
+            ]
+        )
     }
 
     private func refreshMedia(asset: PetAsset? = nil) {
@@ -212,32 +296,25 @@ final class AppKitFloatingPetView: NSView {
 
         loadedMediaURL = url
         mediaView.load(url: url, fileExtension: assetToLoad.fileExtension)
-
-        // Sprite化第一版：预热同分组下一素材，减少切换时首帧等待
-        prewarmNextAsset(after: assetToLoad)
-    }
-
-    private func prewarmNextAsset(after current: PetAsset) {
-        let candidates = viewModel.configuration.assets.filter { $0.petID == current.petID }
-        guard !candidates.isEmpty,
-              let idx = candidates.firstIndex(where: { $0.id == current.id }) else { return }
-        let next = candidates[(idx + 1) % candidates.count]
-        guard let nextURL = resolver.url(for: next) else { return }
-        PetMediaPlaybackView.prewarm(url: nextURL, fileExtension: next.fileExtension)
     }
 
     private func refreshLayout() {
         let petSize = viewModel.petSize
         let topPadding: CGFloat = 64
         mediaView.frame = CGRect(x: 0, y: topPadding, width: petSize, height: petSize)
-        buttonStack.frame = CGRect(x: petSize + 14, y: topPadding + 24, width: 132, height: 180)
+        buttonStack.frame = CGRect(
+            x: petSize + 14,
+            y: topPadding + 24,
+            width: Self.floatingButtonWidth,
+            height: 180
+        )
 
         let settingsX = buttonStack.frame.minX
-        let settingsHeight: CGFloat = 30
-        let settingsY = mediaView.frame.maxY - settingsHeight
-        settingsButton.sizeToFit()
-        let settingsWidth = max(90, buttonStack.fittingSize.width)
-        settingsButton.frame = CGRect(x: settingsX, y: settingsY, width: settingsWidth, height: settingsHeight)
+        let settingsHeight = Self.floatingButtonHeight
+        let settingsY = mediaView.frame.maxY - settingsHeight - 64
+        settingsButton.frame = CGRect(x: settingsX, y: settingsY, width: Self.floatingButtonWidth, height: settingsHeight)
+
+        quitButton.frame = CGRect(x: settingsX, y: settingsY + settingsHeight + 8, width: Self.floatingButtonWidth, height: settingsHeight)
 
         let bubbleWidth: CGFloat = min(260, max(150, petSize))
         let bubbleHeight = measuredBubbleHeight(width: bubbleWidth - 24)
@@ -254,7 +331,13 @@ final class AppKitFloatingPetView: NSView {
     }
 
     @objc private func openSettings() {
-        controlPanelAction()
+        Task { @MainActor in
+            controlPanelAction()
+        }
+    }
+
+    @objc private func quitApp() {
+        NSApplication.shared.terminate(nil)
     }
 
     private func measuredBubbleHeight(width: CGFloat) -> CGFloat {
@@ -279,28 +362,69 @@ final class AppKitFloatingPetView: NSView {
 
         NSColor.clear.setFill()
         NSRect(origin: .zero, size: size).fill()
-
-        NSColor(calibratedRed: 0.94, green: 0.62, blue: 0.22, alpha: 1).setFill()
-        NSBezierPath(ovalIn: NSRect(x: 36, y: 36, width: 248, height: 248)).fill()
-
-        let text = NSString(string: label)
-        let attributes: [NSAttributedString.Key: Any] = [
-            .font: NSFont.systemFont(ofSize: 28, weight: .semibold),
-            .foregroundColor: NSColor(calibratedRed: 0.23, green: 0.14, blue: 0.06, alpha: 1)
-        ]
-        let textSize = text.size(withAttributes: attributes)
-        text.draw(
-            at: NSPoint(x: (size.width - textSize.width) / 2, y: (size.height - textSize.height) / 2),
-            withAttributes: attributes
+        NSColor.controlBackgroundColor.setFill()
+        let squareLength: CGFloat = 216
+        let squareRect = NSRect(
+            x: (size.width - squareLength) / 2,
+            y: (size.height - squareLength) / 2,
+            width: squareLength,
+            height: squareLength
         )
+        NSBezierPath(rect: squareRect).fill()
+
+        let textAttributes: [NSAttributedString.Key: Any] = [
+            .font: NSFont.systemFont(ofSize: 28, weight: .semibold),
+            .foregroundColor: NSColor.secondaryLabelColor
+        ]
+        let text = NSString(string: label)
+        let textSize = text.size(withAttributes: textAttributes)
+        if label == "预览" {
+            let emoji = NSString(string: ["🐱", "🐶", "🧸"].randomElement() ?? "🐱")
+            let emojiAttributes: [NSAttributedString.Key: Any] = [
+                .font: NSFont.systemFont(ofSize: 56, weight: .regular)
+            ]
+            let emojiSize = emoji.size(withAttributes: emojiAttributes)
+            let spacing: CGFloat = 12
+            let totalHeight = emojiSize.height + spacing + textSize.height
+            let topY = squareRect.midY + totalHeight / 2 - emojiSize.height
+            emoji.draw(
+                at: NSPoint(x: squareRect.midX - emojiSize.width / 2, y: topY),
+                withAttributes: emojiAttributes
+            )
+            text.draw(
+                at: NSPoint(x: squareRect.midX - textSize.width / 2, y: topY - spacing - textSize.height),
+                withAttributes: textAttributes
+            )
+        } else {
+            text.draw(
+                at: NSPoint(x: squareRect.midX - textSize.width / 2, y: squareRect.midY - textSize.height / 2),
+                withAttributes: textAttributes
+            )
+        }
 
         image.unlockFocus()
         return image
     }
 }
 
-final class InteractionActionButton: NSButton {
+class FloatingActionButton: NSButton {
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool {
+        true
+    }
+
+    override func mouseDown(with event: NSEvent) {
+        isHighlighted = true
+        sendAction(action, to: target)
+        isHighlighted = false
+    }
+}
+
+final class InteractionActionButton: FloatingActionButton {
     let interactionID: String
+
+    override var intrinsicContentSize: NSSize {
+        NSSize(width: 108, height: 32)
+    }
 
     init(interactionID: String, title: String) {
         self.interactionID = interactionID
@@ -316,6 +440,11 @@ final class InteractionActionButton: NSButton {
 
 @MainActor
 final class PetMediaPlaybackView: NSView {
+    private struct FrameCacheKey: Hashable {
+        let url: URL
+        let maxPixelSize: Int
+    }
+
     struct Frame {
         let image: CGImage
         let duration: TimeInterval
@@ -327,9 +456,11 @@ final class PetMediaPlaybackView: NSView {
     private var endObserver: NSObjectProtocol?
     private var statusObserver: NSKeyValueObservation?
 
-    private static var frameCache: [URL: [Frame]] = [:]
-    private static var frameCacheOrder: [URL] = []
-    private static let maxCachedAssets = 8
+    private static var frameCache: [FrameCacheKey: [Frame]] = [:]
+    private static var frameCacheOrder: [FrameCacheKey] = []
+    private static var pendingPrewarms = Set<FrameCacheKey>()
+    private static let maxCachedAssets = 3
+    private static let maxAnimatedImagePixelSize = 512
 
     override init(frame frameRect: NSRect) {
         super.init(frame: frameRect)
@@ -338,6 +469,15 @@ final class PetMediaPlaybackView: NSView {
         imageLayer.contentsGravity = .resizeAspect
         imageLayer.backgroundColor = NSColor.clear.cgColor
         layer?.addSublayer(imageLayer)
+    }
+
+    deinit {
+        if let endObserver {
+            NotificationCenter.default.removeObserver(endObserver)
+        }
+        statusObserver?.invalidate()
+        player?.pause()
+        player?.replaceCurrentItem(with: nil)
     }
 
     @available(*, unavailable)
@@ -373,7 +513,23 @@ final class PetMediaPlaybackView: NSView {
     static func prewarm(url: URL, fileExtension: String) {
         let ext = fileExtension.lowercased()
         guard ext == "webp" || ext == "gif" else { return }
-        _ = loadFrames(from: url)
+        let key = FrameCacheKey(url: url, maxPixelSize: maxAnimatedImagePixelSize)
+        guard frameCache[key] == nil, !pendingPrewarms.contains(key) else {
+            return
+        }
+        pendingPrewarms.insert(key)
+        let maxPixelSize = maxAnimatedImagePixelSize
+
+        Task.detached(priority: .utility) {
+            let frames = decodeFrames(from: url, maxPixelSize: maxPixelSize)
+            await MainActor.run {
+                pendingPrewarms.remove(key)
+                guard !frames.isEmpty else { return }
+                frameCache[key] = frames
+                touchCache(key)
+                trimCacheIfNeeded()
+            }
+        }
     }
 
     func showPlaceholder(label: String) {
@@ -386,9 +542,9 @@ final class PetMediaPlaybackView: NSView {
 
         switch fileExtension {
         case "webp":
-            imageLayer.contents = Self.firstImage(from: url) ?? Self.placeholderImage(label: "WEBP")
+            imageLayer.contents = Self.firstImage(from: url, maxPixelSize: animationMaxPixelSize()) ?? Self.placeholderImage(label: "WEBP")
         case "gif":
-            imageLayer.contents = Self.firstImage(from: url) ?? Self.placeholderImage(label: "GIF")
+            imageLayer.contents = Self.firstImage(from: url, maxPixelSize: animationMaxPixelSize()) ?? Self.placeholderImage(label: "GIF")
         case "webm", "mp4", "mov":
             loadVideoThumbnail(url: url, label: fileExtension.uppercased())
         default:
@@ -397,7 +553,7 @@ final class PetMediaPlaybackView: NSView {
     }
 
     private func loadAnimatedImage(url: URL, label: String) {
-        let loadedFrames = Self.loadFrames(from: url)
+        let loadedFrames = Self.loadFrames(from: url, maxPixelSize: animationMaxPixelSize())
 
         guard !loadedFrames.isEmpty else {
             showPlaceholder(label: label)
@@ -510,40 +666,61 @@ final class PetMediaPlaybackView: NSView {
         statusObserver = nil
 
         player?.pause()
+        player?.replaceCurrentItem(with: nil)
         player = nil
         playerLayer?.removeFromSuperlayer()
         playerLayer = nil
         imageLayer.contents = nil
     }
 
-    private static func loadFrames(from url: URL) -> [Frame] {
-        if let cached = frameCache[url] {
-            touchCache(url)
+    private func animationMaxPixelSize() -> Int {
+        let backingScale = window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 2
+        let visiblePixelSize = Int(ceil(max(bounds.width, bounds.height) * backingScale))
+        return min(max(visiblePixelSize, 160), Self.maxAnimatedImagePixelSize)
+    }
+
+    private static func loadFrames(from url: URL, maxPixelSize: Int) -> [Frame] {
+        let key = FrameCacheKey(url: url, maxPixelSize: maxPixelSize)
+        if let cached = frameCache[key] {
+            touchCache(key)
             return cached
         }
 
-        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else {
+        let frames = decodeFrames(from: url, maxPixelSize: maxPixelSize)
+
+        frameCache[key] = frames
+        touchCache(key)
+        trimCacheIfNeeded()
+        return frames
+    }
+
+    nonisolated private static func decodeFrames(from url: URL, maxPixelSize: Int) -> [Frame] {
+        let sourceOptions = [
+            kCGImageSourceShouldCache: false
+        ] as CFDictionary
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, sourceOptions) else {
             return []
         }
 
+        let imageOptions = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceThumbnailMaxPixelSize: maxPixelSize,
+            kCGImageSourceShouldCache: false,
+            kCGImageSourceShouldCacheImmediately: false
+        ] as CFDictionary
         let count = CGImageSourceGetCount(source)
-        let frames: [Frame] = (0..<count).compactMap { index in
-            guard let image = CGImageSourceCreateImageAtIndex(source, index, nil) else {
+        return (0..<count).compactMap { index in
+            guard let image = CGImageSourceCreateThumbnailAtIndex(source, index, imageOptions) else {
                 return nil
             }
 
             return Frame(image: image, duration: frameDuration(source: source, index: index))
         }
-
-        frameCache[url] = frames
-        touchCache(url)
-        trimCacheIfNeeded()
-        return frames
     }
 
-    private static func touchCache(_ url: URL) {
-        frameCacheOrder.removeAll { $0 == url }
-        frameCacheOrder.append(url)
+    private static func touchCache(_ key: FrameCacheKey) {
+        frameCacheOrder.removeAll { $0 == key }
+        frameCacheOrder.append(key)
     }
 
     private static func trimCacheIfNeeded() {
@@ -553,12 +730,21 @@ final class PetMediaPlaybackView: NSView {
         }
     }
 
-    private static func firstImage(from url: URL) -> CGImage? {
-        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else {
+    private static func firstImage(from url: URL, maxPixelSize: Int) -> CGImage? {
+        let sourceOptions = [
+            kCGImageSourceShouldCache: false
+        ] as CFDictionary
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, sourceOptions) else {
             return nil
         }
 
-        return CGImageSourceCreateImageAtIndex(source, 0, nil)
+        let imageOptions = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceThumbnailMaxPixelSize: maxPixelSize,
+            kCGImageSourceShouldCache: false,
+            kCGImageSourceShouldCacheImmediately: false
+        ] as CFDictionary
+        return CGImageSourceCreateThumbnailAtIndex(source, 0, imageOptions)
     }
 
     @available(macOS, introduced: 10.7, deprecated: 15.0)
@@ -566,7 +752,7 @@ final class PetMediaPlaybackView: NSView {
         try? generator.copyCGImage(at: .zero, actualTime: nil)
     }
 
-    private static func frameDuration(source: CGImageSource, index: Int) -> TimeInterval {
+    nonisolated private static func frameDuration(source: CGImageSource, index: Int) -> TimeInterval {
         guard let properties = CGImageSourceCopyPropertiesAtIndex(source, index, nil) as? [CFString: Any] else {
             return 0.1
         }

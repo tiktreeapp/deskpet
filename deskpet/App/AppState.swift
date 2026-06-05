@@ -40,11 +40,11 @@ enum AssetConversionError: LocalizedError {
         case .missingVideoTrack:
             return "未检测到视频轨道"
         case .webpEncoderUnavailable:
-            return "当前系统不支持 WebP 编码，尝试 ffmpeg 回退"
+            return "当前系统不支持 WebP 编码"
         case .ffmpegFailed(let reason):
             return "ffmpeg 转换失败：\(reason)"
         case .webpToolUnavailable:
-            return "系统未找到 img2webp/cwebp，请先安装 webp 工具链"
+            return "当前系统不支持 WebP 写入，已禁止使用外部工具链"
         case .frameExtractionFailed(let reason):
             return "抽帧失败：\(reason)"
         case .coreMLMattingFailed(let reason):
@@ -94,8 +94,9 @@ final class AppState: ObservableObject {
         var initialConfiguration = configStore.load()
         if initialConfiguration.idleMessages.isEmpty {
             initialConfiguration.idleMessages = PetConfiguration.default.idleMessages
-            try? configStore.save(initialConfiguration)
         }
+        initialConfiguration.normalizeIdleMessages()
+        try? configStore.save(initialConfiguration)
         self.configuration = initialConfiguration
         self.floatingPetViewModel = FloatingPetViewModel(configuration: initialConfiguration)
     }
@@ -103,6 +104,7 @@ final class AppState: ObservableObject {
     func updateConfiguration(_ transform: (inout PetConfiguration) -> Void) {
         var nextConfiguration = configuration
         transform(&nextConfiguration)
+        nextConfiguration.normalizeIdleMessages()
         configuration = nextConfiguration
         floatingPetViewModel.apply(configuration: nextConfiguration)
 
@@ -137,6 +139,7 @@ final class AppState: ObservableObject {
         if let firstAsset = nextConfiguration.assets.first(where: { $0.petID == id }) {
             nextConfiguration.selectedAssetID = firstAsset.id
         }
+        nextConfiguration.normalizeIdleMessages()
         configuration = nextConfiguration
         floatingPetViewModel.apply(configuration: nextConfiguration)
         do {
@@ -153,11 +156,20 @@ final class AppState: ObservableObject {
             let pet = PetProfile(id: UUID().uuidString, name: trimmed)
             config.pets.append(pet)
             config.selectedPetID = pet.id
+            config.idleMessages.append(contentsOf: PetConfiguration.defaultIdleMessages(for: pet.id))
         }
     }
 
-    func presentControlPanel() {
-        ControlPanelWindowController.shared.show(appState: self)
+    func presentControlPanel(section: ControlPanelSection? = nil, refreshContent: Bool = false) {
+        ControlPanelWindowController.shared.show(appState: self, section: section, refreshContent: refreshContent)
+    }
+
+    func setPetSize(_ size: Double) {
+        let clampedSize = min(max(size, 240), 1200)
+        updateConfiguration { config in
+            config.appearance.petSize = clampedSize
+        }
+        presentControlPanel(section: .appearance, refreshContent: true)
     }
 
     func importAssets(from urls: [URL], petID: String? = nil) {
@@ -313,25 +325,37 @@ final class AppState: ObservableObject {
             return nil
         }
 
-        let baseName = sourceURL.deletingPathExtension().lastPathComponent
-        let webpURL = uniqueURL(in: DeskPetDirectories.localPetAssets, preferredFilename: "\(baseName).webp")
-
         do {
             try DeskPetDirectories.ensureCreated()
-            progress("上传完成，开始转换webp动画…", 0.2)
+            let baseName = sourceURL.deletingPathExtension().lastPathComponent
+            let uploadTempDir = DeskPetDirectories.temp.appendingPathComponent("Uploads", isDirectory: true)
+            try FileManager.default.createDirectory(at: uploadTempDir, withIntermediateDirectories: true)
+            let outputExtension = Self.canWriteWebP() ? "webp" : "gif"
+            let outputURL = uniqueURL(in: uploadTempDir, preferredFilename: "\(baseName).\(outputExtension)")
+
+            progress("上传完成，开始转换动画…", 0.2)
 
             try await Task.detached(priority: .userInitiated) {
-                try Self.convertMOVToAnimatedWebPWithTools(sourceURL: sourceURL, destinationURL: webpURL) { fraction in
-                    Task { @MainActor in
-                        let mapped = 0.2 + min(max(fraction, 0), 1) * 0.75
-                        progress("转换WebP中… \(Int(mapped * 100))%", mapped)
+                if outputExtension == "webp" {
+                    try Self.convertMOVToAnimatedWebP(sourceURL: sourceURL, destinationURL: outputURL) { fraction in
+                        Task { @MainActor in
+                            let mapped = 0.2 + min(max(fraction, 0), 1) * 0.75
+                            progress("转换动画中… \(Int(mapped * 100))%", mapped)
+                        }
+                    }
+                } else {
+                    try Self.convertMOVToAnimatedGIF(sourceURL: sourceURL, destinationURL: outputURL) { fraction in
+                        Task { @MainActor in
+                            let mapped = 0.2 + min(max(fraction, 0), 1) * 0.75
+                            progress("转换动画中… \(Int(mapped * 100))%", mapped)
+                        }
                     }
                 }
             }.value
-            progress("转换完成（WebP）", 1.0)
+            progress("转换完成（\(outputExtension.uppercased())）", 1.0)
             return ConvertedWebPResult(
-                fileURL: webpURL,
-                displayName: webpURL.lastPathComponent
+                fileURL: outputURL,
+                displayName: outputURL.lastPathComponent
             )
         } catch {
             let message = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
@@ -417,8 +441,23 @@ final class AppState: ObservableObject {
 
         let id = UUID().uuidString
         let targetPetID = petID ?? configuration.selectedPetID
-        let fileName = result.fileURL.lastPathComponent
-        let ext = result.fileURL.pathExtension.lowercased()
+        let targetPetFolder = DeskPetDirectories.localPetAssets.appendingPathComponent(targetPetID, isDirectory: true)
+        let destinationURL: URL
+
+        do {
+            try DeskPetDirectories.ensureCreated()
+            try FileManager.default.createDirectory(at: targetPetFolder, withIntermediateDirectories: true)
+            destinationURL = uniqueURL(in: targetPetFolder, preferredFilename: result.fileURL.lastPathComponent)
+            if result.fileURL.standardizedFileURL != destinationURL.standardizedFileURL {
+                try FileManager.default.copyItem(at: result.fileURL, to: destinationURL)
+            }
+        } catch {
+            floatingPetViewModel.showBubble("添加素材失败")
+            return nil
+        }
+
+        let fileName = destinationURL.lastPathComponent
+        let ext = destinationURL.pathExtension.lowercased()
         let kind: PetAssetKind = ext == "webp" ? .animation : .video
 
         updateConfiguration { config in
@@ -428,7 +467,7 @@ final class AppState: ObservableObject {
                     petID: targetPetID,
                     name: result.displayName,
                     fileName: fileName,
-                    relativePath: "Pets/Local/\(fileName)",
+                    relativePath: "Pets/Local/\(targetPetID)/\(fileName)",
                     kind: kind,
                     isBundled: false,
                     sourceFileName: nil,
@@ -449,9 +488,7 @@ final class AppState: ObservableObject {
     ) throws {
         let writableTypes = CGImageDestinationCopyTypeIdentifiers() as? [String] ?? []
         guard writableTypes.contains(UTType.webP.identifier) else {
-            try convertMOVToAnimatedWebPWithTools(sourceURL: sourceURL, destinationURL: destinationURL, progress: progress)
-            progress(1.0)
-            return
+            throw AssetConversionError.webpToolUnavailable
         }
 
         let asset = AVURLAsset(url: sourceURL)
@@ -470,10 +507,15 @@ final class AppState: ObservableObject {
             try FileManager.default.removeItem(at: destinationURL)
         }
 
+        let sourceFPS = Double(track.nominalFrameRate)
+        let targetFPS: Double = sourceFPS.isFinite && sourceFPS > 1 ? min(sourceFPS, 10.0) : 10.0
+        let frameStep = 1.0 / targetFPS
+        let expectedFrameCount = max(1, Int(ceil(durationSeconds / frameStep)))
+
         guard let destination = CGImageDestinationCreateWithURL(
             destinationURL as CFURL,
             UTType.webP.identifier as CFString,
-            Int(max(1, ceil(durationSeconds * 10))),
+            expectedFrameCount,
             nil
         ) else {
             throw AssetConversionError.destinationCreateFailed
@@ -498,13 +540,8 @@ final class AppState: ObservableObject {
             throw AssetConversionError.readerStartFailed(reader.error?.localizedDescription ?? "unknown")
         }
 
-        // 不再强制锁死 30fps：优先跟随源视频帧率（上限 60）
-        let sourceFPS = Double(track.nominalFrameRate)
-        let targetFPS: Double = sourceFPS.isFinite && sourceFPS > 1 ? min(max(sourceFPS, 24), 60) : 30.0
-        let frameStep = 1.0 / targetFPS
         var nextFrameTime: Double = 0
         let ciContext = CIContext(options: [.useSoftwareRenderer: false])
-        let expectedFrameCount = max(1, Int(ceil(durationSeconds / frameStep)))
         var writtenFrames = 0
 
         var isFinished = false
@@ -527,7 +564,8 @@ final class AppState: ObservableObject {
                 guard let cgImage = ciContext.createCGImage(ciImage, from: rect) else {
                     return
                 }
-                let processedFrame = applySmartFloodFillMatting(to: cgImage)
+                let scaledFrame = downsampleImageIfNeeded(cgImage, maxPixelSize: 512) ?? cgImage
+                let processedFrame = applySmartFloodFillMatting(to: scaledFrame)
 
                 let frameProps: [CFString: Any] = [
                     kCGImagePropertyWebPDictionary: [
@@ -551,6 +589,115 @@ final class AppState: ObservableObject {
         }
     }
 
+    nonisolated private static func convertMOVToAnimatedGIF(
+        sourceURL: URL,
+        destinationURL: URL,
+        progress: @escaping (Double) -> Void
+    ) throws {
+        let asset = AVURLAsset(url: sourceURL)
+        let durationSeconds = CMTimeGetSeconds(asset.duration)
+        guard durationSeconds.isFinite, durationSeconds > 0 else {
+            throw AssetConversionError.invalidDuration
+        }
+        guard durationSeconds <= 3.0 else {
+            throw AssetConversionError.tooLong
+        }
+        guard let track = asset.tracks(withMediaType: .video).first else {
+            throw AssetConversionError.missingVideoTrack
+        }
+
+        if FileManager.default.fileExists(atPath: destinationURL.path) {
+            try FileManager.default.removeItem(at: destinationURL)
+        }
+
+        let sourceFPS = Double(track.nominalFrameRate)
+        let targetFPS: Double = sourceFPS.isFinite && sourceFPS > 1 ? min(sourceFPS, 10.0) : 10.0
+        let frameStep = 1.0 / targetFPS
+        let expectedFrameCount = max(1, Int(ceil(durationSeconds / frameStep)))
+
+        guard let destination = CGImageDestinationCreateWithURL(
+            destinationURL as CFURL,
+            UTType.gif.identifier as CFString,
+            expectedFrameCount,
+            nil
+        ) else {
+            throw AssetConversionError.destinationCreateFailed
+        }
+
+        CGImageDestinationSetProperties(destination, [
+            kCGImagePropertyGIFDictionary: [kCGImagePropertyGIFLoopCount: 0]
+        ] as CFDictionary)
+
+        let reader = try AVAssetReader(asset: asset)
+        let outputSettings: [String: Any] = [
+            kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA
+        ]
+        let output = AVAssetReaderTrackOutput(track: track, outputSettings: outputSettings)
+        output.alwaysCopiesSampleData = false
+        guard reader.canAdd(output) else {
+            throw AssetConversionError.readerAddOutputFailed
+        }
+        reader.add(output)
+
+        guard reader.startReading() else {
+            throw AssetConversionError.readerStartFailed(reader.error?.localizedDescription ?? "unknown")
+        }
+
+        var nextFrameTime: Double = 0
+        let ciContext = CIContext(options: [.useSoftwareRenderer: false])
+        var writtenFrames = 0
+
+        var isFinished = false
+        while reader.status == .reading && !isFinished {
+            autoreleasepool {
+                guard let sampleBuffer = output.copyNextSampleBuffer(),
+                      let imageBuffer = CMSampleBufferGetImageBuffer(sampleBuffer) else {
+                    isFinished = true
+                    return
+                }
+
+                let presentationTime = CMTimeGetSeconds(CMSampleBufferGetPresentationTimeStamp(sampleBuffer))
+                if presentationTime + 0.015 < nextFrameTime {
+                    return
+                }
+                nextFrameTime = presentationTime + frameStep
+
+                let ciImage = CIImage(cvImageBuffer: imageBuffer)
+                let rect = CGRect(x: 0, y: 0, width: CVPixelBufferGetWidth(imageBuffer), height: CVPixelBufferGetHeight(imageBuffer))
+                guard let cgImage = ciContext.createCGImage(ciImage, from: rect) else {
+                    return
+                }
+                let scaledFrame = downsampleImageIfNeeded(cgImage, maxPixelSize: 512) ?? cgImage
+                let processedFrame = applySmartFloodFillMatting(to: scaledFrame)
+
+                let frameProps: [CFString: Any] = [
+                    kCGImagePropertyGIFDictionary: [
+                        kCGImagePropertyGIFDelayTime: frameStep,
+                        kCGImagePropertyGIFUnclampedDelayTime: frameStep
+                    ]
+                ]
+                CGImageDestinationAddImage(destination, processedFrame, frameProps as CFDictionary)
+                writtenFrames += 1
+                if writtenFrames == 1 || writtenFrames % 3 == 0 || writtenFrames >= expectedFrameCount {
+                    progress(min(1.0, Double(writtenFrames) / Double(expectedFrameCount)))
+                }
+            }
+        }
+
+        if reader.status == .failed {
+            throw AssetConversionError.readerFailed(reader.error?.localizedDescription ?? "unknown")
+        }
+
+        guard CGImageDestinationFinalize(destination) else {
+            throw AssetConversionError.finalizeFailed
+        }
+    }
+
+    nonisolated private static func canWriteWebP() -> Bool {
+        let writableTypes = CGImageDestinationCopyTypeIdentifiers() as? [String] ?? []
+        return writableTypes.contains(UTType.webP.identifier)
+    }
+
     nonisolated private static func convertMOVToAnimatedWebPWithTools(
         sourceURL: URL,
         destinationURL: URL,
@@ -567,7 +714,7 @@ final class AppState: ObservableObject {
 
         let sourceAsset = AVURLAsset(url: sourceURL)
         let sourceFPS = Double(sourceAsset.tracks(withMediaType: .video).first?.nominalFrameRate ?? 0)
-        let targetFPS: Double = sourceFPS.isFinite && sourceFPS > 1 ? min(max(sourceFPS, 24), 60) : 30.0
+        let targetFPS: Double = sourceFPS.isFinite && sourceFPS > 1 ? min(sourceFPS, 10.0) : 10.0
         let frameDelayMS = Int(round(1000.0 / targetFPS))
         try extractFramesWithAVFoundation(sourceURL: sourceURL, outputDir: tempRoot, fps: targetFPS, forceMatting: true)
         progress(0.55)
@@ -672,7 +819,8 @@ final class AppState: ObservableObject {
                 guard let cgImage = ciContext.createCGImage(ciImage, from: rect) else {
                     return
                 }
-                let processedFrame = forceMatting ? applySmartFloodFillMatting(to: cgImage) : cgImage
+                let scaledFrame = downsampleImageIfNeeded(cgImage, maxPixelSize: 512) ?? cgImage
+                let processedFrame = forceMatting ? applySmartFloodFillMatting(to: scaledFrame) : scaledFrame
 
                 let frameURL = outputDir.appendingPathComponent(String(format: "frame_%04d.png", index + 1))
                 guard let dest = CGImageDestinationCreateWithURL(frameURL as CFURL, UTType.png.identifier as CFString, 1, nil) else {
@@ -688,6 +836,35 @@ final class AppState: ObservableObject {
         if index == 0 {
             throw AssetConversionError.frameExtractionFailed("未成功提取到任何帧")
         }
+    }
+
+    nonisolated private static func downsampleImageIfNeeded(_ image: CGImage, maxPixelSize: Int) -> CGImage? {
+        let width = image.width
+        let height = image.height
+        let longestSide = max(width, height)
+        guard longestSide > maxPixelSize else {
+            return image
+        }
+
+        let scale = CGFloat(maxPixelSize) / CGFloat(longestSide)
+        let targetWidth = max(1, Int(CGFloat(width) * scale))
+        let targetHeight = max(1, Int(CGFloat(height) * scale))
+
+        guard let context = CGContext(
+            data: nil,
+            width: targetWidth,
+            height: targetHeight,
+            bitsPerComponent: 8,
+            bytesPerRow: targetWidth * 4,
+            space: CGColorSpaceCreateDeviceRGB(),
+            bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
+        ) else {
+            return nil
+        }
+
+        context.interpolationQuality = .high
+        context.draw(image, in: CGRect(x: 0, y: 0, width: targetWidth, height: targetHeight))
+        return context.makeImage()
     }
 
 
@@ -892,38 +1069,13 @@ final class AppState: ObservableObject {
     }
 
     func availableVoices() -> [VoiceOption] {
-        // 1) 强优先：开发期项目目录（用户手动放入的本地文件）
-        let workspaceVoices = loadVoices(
-            from: [(workspaceSoundsURL(), "Resources/Sounds")]
-        )
-        if !workspaceVoices.isEmpty {
-            return workspaceVoices
-        }
-
-        // 2) App Bundle 内置资源
-        let bundled = loadVoices(
+        loadVoices(
             from: [
                 (Bundle.main.resourceURL?.appendingPathComponent("Resources/Sounds"), "Resources/Sounds"),
+                (DeskPetDirectories.sounds, "Sounds"),
                 (Bundle.main.resourceURL?.appendingPathComponent("Sounds"), "Sounds")
             ]
         )
-
-        if !bundled.isEmpty {
-            return bundled
-        }
-
-        return loadVoices(from: [(DeskPetDirectories.sounds, "Sounds")])
-    }
-
-    private func workspaceSoundsURL() -> URL? {
-        // Debug/本地开发固定路径：/Users/apple/Desktop/deskpet/deskpet/Resources/Sounds
-        // 若不存在则返回 nil，不影响正式包运行。
-        let path = "/Users/apple/Desktop/deskpet/deskpet/Resources/Sounds"
-        var isDirectory: ObjCBool = false
-        guard FileManager.default.fileExists(atPath: path, isDirectory: &isDirectory), isDirectory.boolValue else {
-            return nil
-        }
-        return URL(fileURLWithPath: path, isDirectory: true)
     }
 
     private func loadVoices(from candidates: [(URL?, String)]) -> [VoiceOption] {
@@ -962,10 +1114,13 @@ final class AppState: ObservableObject {
 
         let id = UUID().uuidString
         let sourceFileName = "\(id).\(ext)"
-        let sourceURLInLibrary = DeskPetDirectories.localPetAssets.appendingPathComponent(sourceFileName)
+        let petID = configuration.selectedPetID
+        let targetPetFolder = DeskPetDirectories.localPetAssets.appendingPathComponent(petID, isDirectory: true)
+        let sourceURLInLibrary = targetPetFolder.appendingPathComponent(sourceFileName)
 
         do {
             try DeskPetDirectories.ensureCreated()
+            try FileManager.default.createDirectory(at: targetPetFolder, withIntermediateDirectories: true)
             if FileManager.default.fileExists(atPath: sourceURLInLibrary.path) {
                 try FileManager.default.removeItem(at: sourceURLInLibrary)
             }
@@ -982,14 +1137,13 @@ final class AppState: ObservableObject {
         )
 
         updateConfiguration { config in
-            let petID = config.selectedPetID
             config.assets.append(
                 PetAsset(
                     id: id,
                     petID: petID,
                     name: sourceURL.lastPathComponent,
                     fileName: playable.fileName,
-                    relativePath: "Pets/Local/\(playable.fileName)",
+                    relativePath: "Pets/Local/\(petID)/\(playable.fileName)",
                     kind: playable.kind,
                     isBundled: false,
                     sourceFileName: playable.sourceFileName,

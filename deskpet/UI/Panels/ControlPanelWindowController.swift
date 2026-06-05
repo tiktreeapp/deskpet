@@ -5,6 +5,14 @@
 
 import AppKit
 
+enum ControlPanelSection: String {
+    case assets
+    case interactions
+    case idle
+    case appearance
+    case settingsInfo
+}
+
 @MainActor
 final class ControlPanelWindowController: NSWindowController {
     static let shared = ControlPanelWindowController()
@@ -20,6 +28,7 @@ final class ControlPanelWindowController: NSWindowController {
         )
 
         window.title = "DeskPet 控制面板"
+        window.appearance = NSAppearance(named: .aqua)
         window.center()
         window.isReleasedWhenClosed = false
 
@@ -31,15 +40,25 @@ final class ControlPanelWindowController: NSWindowController {
         fatalError("init(coder:) has not been implemented")
     }
 
-    func show(appState: AppState) {
+    func show(appState: AppState, section: ControlPanelSection? = nil, refreshContent: Bool = false) {
         if panelView == nil || boundAppState !== appState {
             panelView = AppKitControlPanelView(appState: appState)
             boundAppState = appState
             window?.contentView = panelView
+        } else if refreshContent {
+            panelView?.refreshContent()
         }
-        window?.setContentSize(NSSize(width: 680, height: 700))
-        window?.orderFrontRegardless()
-        window?.makeKeyAndOrderFront(nil)
+        if let section {
+            panelView?.selectSection(section)
+        }
+        guard let window else { return }
+        NSApp.setActivationPolicy(.regular)
+        NSRunningApplication.current.activate(options: [.activateAllWindows])
+        window.setContentSize(NSSize(width: 680, height: 700))
+        window.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary]
+        window.deminiaturize(nil)
+        window.orderFrontRegardless()
+        window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
     }
 }

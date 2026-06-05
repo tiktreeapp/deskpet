@@ -6,6 +6,10 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		8A2A7B212FCCD100001D5A01 /* deskpet/Resources/Sounds in Resources */ = {isa = PBXBuildFile; fileRef = 8A2A7B202FCCD100001D5A01 /* deskpet/Resources/Sounds */; };
+/* End PBXBuildFile section */
+
 /* Begin PBXContainerItemProxy section */
 		18AB1DCC2FB18C9000C57DCB /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -27,6 +31,7 @@
 		18AB1DB92FB18C8E00C57DCB /* DeskPet.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = DeskPet.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		18AB1DCB2FB18C9000C57DCB /* deskpetTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = deskpetTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		18AB1DD52FB18C9000C57DCB /* deskpetUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = deskpetUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		8A2A7B202FCCD100001D5A01 /* deskpet/Resources/Sounds */ = {isa = PBXFileReference; lastKnownFileType = folder; path = deskpet/Resources/Sounds; sourceTree = SOURCE_ROOT; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -85,6 +90,14 @@
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
+		1816622D2FD12ABC00447B60 /* Recovered References */ = {
+			isa = PBXGroup;
+			children = (
+				8A2A7B202FCCD100001D5A01 /* deskpet/Resources/Sounds */,
+			);
+			name = "Recovered References";
+			sourceTree = "<group>";
+		};
 		18AB1DB02FB18C8E00C57DCB = {
 			isa = PBXGroup;
 			children = (
@@ -92,6 +105,7 @@
 				18AB1DCE2FB18C9000C57DCB /* deskpetTests */,
 				18AB1DD82FB18C9000C57DCB /* deskpetUITests */,
 				18AB1DBA2FB18C8E00C57DCB /* Products */,
+				1816622D2FD12ABC00447B60 /* Recovered References */,
 			);
 			sourceTree = "<group>";
 		};
@@ -228,6 +242,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				8A2A7B212FCCD100001D5A01 /* deskpet/Resources/Sounds in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -409,9 +424,9 @@
 				CODE_SIGN_IDENTITY = "Apple Development";
 				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 21;
+				CURRENT_PROJECT_VERSION = 31;
 				DEVELOPMENT_TEAM = SG9547P48H;
-				ENABLE_APP_SANDBOX = NO;
+				ENABLE_APP_SANDBOX = YES;
 				ENABLE_DEBUG_DYLIB = NO;
 				ENABLE_HARDENED_RUNTIME = YES;
 				ENABLE_PREVIEWS = NO;
@@ -436,6 +451,7 @@
 				RUNTIME_EXCEPTION_DISABLE_EXECUTABLE_PAGE_PROTECTION = NO;
 				RUNTIME_EXCEPTION_DISABLE_LIBRARY_VALIDATION = NO;
 				SDKROOT = macosx;
+				SKIP_INSTALL = NO;
 				SUPPORTED_PLATFORMS = macosx;
 				SUPPORTS_MACCATALYST = NO;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
@@ -456,9 +472,9 @@
 				CODE_SIGN_IDENTITY = "Apple Development";
 				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 21;
+				CURRENT_PROJECT_VERSION = 31;
 				DEVELOPMENT_TEAM = SG9547P48H;
-				ENABLE_APP_SANDBOX = NO;
+				ENABLE_APP_SANDBOX = YES;
 				ENABLE_DEBUG_DYLIB = NO;
 				ENABLE_HARDENED_RUNTIME = YES;
 				ENABLE_PREVIEWS = NO;
@@ -483,6 +499,7 @@
 				RUNTIME_EXCEPTION_DISABLE_EXECUTABLE_PAGE_PROTECTION = NO;
 				RUNTIME_EXCEPTION_DISABLE_LIBRARY_VALIDATION = NO;
 				SDKROOT = macosx;
+				SKIP_INSTALL = NO;
 				SUPPORTED_PLATFORMS = macosx;
 				SUPPORTS_MACCATALYST = NO;
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
@@ -507,6 +524,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = com.wxyapp.deskpetTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = auto;
+				SKIP_INSTALL = YES;
 				STRING_CATALOG_GENERATE_SYMBOLS = NO;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx xros xrsimulator";
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
@@ -533,6 +551,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = com.wxyapp.deskpetTests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = auto;
+				SKIP_INSTALL = YES;
 				STRING_CATALOG_GENERATE_SYMBOLS = NO;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx xros xrsimulator";
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
@@ -558,6 +577,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = com.wxyapp.deskpetUITests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = auto;
+				SKIP_INSTALL = YES;
 				STRING_CATALOG_GENERATE_SYMBOLS = NO;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx xros xrsimulator";
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;
@@ -583,6 +603,7 @@
 				PRODUCT_BUNDLE_IDENTIFIER = com.wxyapp.deskpetUITests;
 				PRODUCT_NAME = "$(TARGET_NAME)";
 				SDKROOT = auto;
+				SKIP_INSTALL = YES;
 				STRING_CATALOG_GENERATE_SYMBOLS = NO;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx xros xrsimulator";
 				SWIFT_APPROACHABLE_CONCURRENCY = YES;

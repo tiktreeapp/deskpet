@@ -18,6 +18,7 @@ final class FloatingPetWindowController: NSWindowController {
 
         let contentRect = NSRect(origin: .zero, size: Self.windowSize(for: viewModel.petSize))
         let panel = FloatingPetPanel(contentRect: contentRect)
+        panel.appearance = NSAppearance(named: .aqua)
         let contentView = AppKitFloatingPetView(
             viewModel: viewModel,
             controlPanelAction: controlPanelAction
@@ -67,6 +68,10 @@ final class FloatingPetWindowController: NSWindowController {
                 frame.origin.y += frame.height - size.height
                 frame.size = size
                 panel.setFrame(frame, display: true)
+                panel.contentView?.frame = NSRect(origin: .zero, size: size)
+                panel.contentView?.needsLayout = true
+                panel.contentView?.layoutSubtreeIfNeeded()
+                panel.displayIfNeeded()
             }
             .store(in: &cancellables)
     }

@@ -176,8 +176,31 @@ struct InteractionButtonConfig: Codable, Identifiable, Equatable {
 
 struct IdleMessageConfig: Codable, Identifiable, Equatable {
     let id: String
+    var petID: String
     var text: String
     var enabled: Bool
+
+    init(id: String, petID: String, text: String, enabled: Bool) {
+        self.id = id
+        self.petID = petID
+        self.text = text
+        self.enabled = enabled
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case id
+        case petID
+        case text
+        case enabled
+    }
+
+    init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        id = try container.decode(String.self, forKey: .id)
+        petID = try container.decodeIfPresent(String.self, forKey: .petID) ?? ""
+        text = try container.decode(String.self, forKey: .text)
+        enabled = try container.decode(Bool.self, forKey: .enabled)
+    }
 }
 
 struct AppearanceSettings: Codable, Equatable {
@@ -255,6 +278,37 @@ struct PetConfiguration: Codable, Equatable {
         interactionButtons = try container.decodeIfPresent([InteractionButtonConfig].self, forKey: .interactionButtons) ?? PetConfiguration.default.interactionButtons
         idleMessages = try container.decodeIfPresent([IdleMessageConfig].self, forKey: .idleMessages) ?? PetConfiguration.default.idleMessages
         appearance = try container.decodeIfPresent(AppearanceSettings.self, forKey: .appearance) ?? .default
+        normalizeIdleMessages()
+    }
+
+    mutating func normalizeIdleMessages() {
+        let fallbackPetID = selectedPetID.isEmpty ? pets.first?.id ?? "default-pet" : selectedPetID
+        let oldDefaultTexts = Set(["今天也要摸鱼吗？", "喵，我在这里陪你。", "休息一下，看看窗外。"])
+
+        idleMessages = idleMessages.map { message in
+            var next = message
+            if next.petID.isEmpty {
+                next.petID = fallbackPetID
+            }
+            return next
+        }
+
+        for pet in pets {
+            let messagesForPet = idleMessages.filter { $0.petID == pet.id }
+            let textsForPet = Set(messagesForPet.map(\.text))
+            if messagesForPet.isEmpty || textsForPet == oldDefaultTexts {
+                idleMessages.removeAll { $0.petID == pet.id }
+                idleMessages.append(contentsOf: Self.defaultIdleMessages(for: pet.id))
+            }
+        }
+    }
+
+    static func defaultIdleMessages(for petID: String) -> [IdleMessageConfig] {
+        [
+            IdleMessageConfig(id: UUID().uuidString, petID: petID, text: "主人，我在这里陪你：）", enabled: true),
+            IdleMessageConfig(id: UUID().uuidString, petID: petID, text: "记得多喝水，主人~", enabled: true),
+            IdleMessageConfig(id: UUID().uuidString, petID: petID, text: "休息一下，看看窗外~", enabled: true)
+        ]
     }
 
     static let `default` = PetConfiguration(
@@ -307,9 +361,9 @@ struct PetConfiguration: Codable, Equatable {
             )
         ],
         idleMessages: [
-            IdleMessageConfig(id: UUID().uuidString, text: "今天也要摸鱼吗？", enabled: true),
-            IdleMessageConfig(id: UUID().uuidString, text: "喵，我在这里陪你。", enabled: true),
-            IdleMessageConfig(id: UUID().uuidString, text: "休息一下，看看窗外。", enabled: true)
+            IdleMessageConfig(id: UUID().uuidString, petID: "default-pet", text: "主人，我在这里陪你：）", enabled: true),
+            IdleMessageConfig(id: UUID().uuidString, petID: "default-pet", text: "记得多喝水，主人~", enabled: true),
+            IdleMessageConfig(id: UUID().uuidString, petID: "default-pet", text: "休息一下，看看窗外~", enabled: true)
         ],
         appearance: .default
     )

@@ -127,7 +127,10 @@ final class FloatingPetViewModel: ObservableObject {
 
                 await MainActor.run {
                     guard let self else { return }
-                    let messages = self.configuration.idleMessages.filter(\.enabled)
+                    let selectedPetID = self.configuration.selectedPetID
+                    let messages = self.configuration.idleMessages.filter {
+                        $0.enabled && $0.petID == selectedPetID
+                    }
                     guard let message = messages.randomElement() else { return }
                     self.bounce()
                     self.showBubble(message.text)
@@ -172,14 +175,6 @@ final class FloatingPetViewModel: ObservableObject {
         let fileName = URL(fileURLWithPath: path).lastPathComponent
         if fileName.isEmpty { return nil }
 
-        // 1) 开发期项目目录（保证与声音下拉来源一致）
-        let workspaceURL = URL(fileURLWithPath: "/Users/apple/Desktop/deskpet/deskpet/Resources/Sounds", isDirectory: true)
-            .appendingPathComponent(fileName)
-        if FileManager.default.fileExists(atPath: workspaceURL.path) {
-            return workspaceURL
-        }
-
-        // 2) App Bundle 内资源
         let bundleCandidates: [URL?] = [
             Bundle.main.resourceURL?.appendingPathComponent("Resources/Sounds").appendingPathComponent(fileName),
             Bundle.main.resourceURL?.appendingPathComponent("Sounds").appendingPathComponent(fileName)
@@ -190,13 +185,11 @@ final class FloatingPetViewModel: ObservableObject {
             }
         }
 
-        // 3) App Support 上传目录
         let appSupportURL = DeskPetDirectories.sounds.appendingPathComponent(fileName)
         if FileManager.default.fileExists(atPath: appSupportURL.path) {
             return appSupportURL
         }
 
-        // 4) 兼容旧路径
         let legacy = DeskPetDirectories.applicationSupport.appendingPathComponent(path)
         if FileManager.default.fileExists(atPath: legacy.path) {
             return legacy

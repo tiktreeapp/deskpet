@@ -42,6 +42,10 @@ enum DeskPetDirectories {
         applicationSupport.appendingPathComponent("Sounds", isDirectory: true)
     }
 
+    static var temp: URL {
+        applicationSupport.appendingPathComponent("Temp", isDirectory: true)
+    }
+
     static func ensureCreated() throws {
         let directories = [
             applicationSupport,
@@ -50,7 +54,7 @@ enum DeskPetDirectories {
             configs,
             sounds,
             applicationSupport.appendingPathComponent("Cache", isDirectory: true),
-            applicationSupport.appendingPathComponent("Temp", isDirectory: true)
+            temp
         ]
 
         for directory in directories {
