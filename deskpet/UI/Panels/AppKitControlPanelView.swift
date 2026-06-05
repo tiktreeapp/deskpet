@@ -621,7 +621,9 @@ final class AppKitControlPanelView: NSView {
         let box = NSBox()
         box.title = ""
         box.boxType = .custom
-        box.borderType = .lineBorder
+        box.borderColor = NSColor.separatorColor
+        box.borderWidth = 1
+        box.cornerRadius = 10
         box.contentViewMargins = NSSize(width: 12, height: 12)
 
         let content = verticalContainer()
