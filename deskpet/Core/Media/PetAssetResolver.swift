@@ -17,13 +17,6 @@ struct PetAssetResolver {
             if let fallbackURL, FileManager.default.fileExists(atPath: fallbackURL.path) {
                 return fallbackURL
             }
-
-            let defaultPetURL = Bundle.main.resourceURL?.appendingPathComponent("Resources/DefaultPet/default.webp")
-            if asset.fileName == "default.webp",
-               let defaultPetURL,
-               FileManager.default.fileExists(atPath: defaultPetURL.path) {
-                return defaultPetURL
-            }
         }
 
         let supportURL = DeskPetDirectories.applicationSupport.appendingPathComponent(asset.relativePath)

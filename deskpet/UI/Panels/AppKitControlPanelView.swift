@@ -810,6 +810,10 @@ final class AppKitControlPanelView: NSView {
     }
 
     @objc private func importAssets() {
+        guard ensureDirectDMGUnlockedIfNeeded() else {
+            return
+        }
+
         guard let selectedPet = selectPetForUpload() else {
             return
         }
@@ -852,12 +856,15 @@ final class AppKitControlPanelView: NSView {
                         self.uploadProgressMessage = "转换完成：\(converted.fileURL.lastPathComponent)，请点击“添加到宠物分组”"
                         self.uploadProgressValue = 1
                     } else {
-                        self.uploadProgressMessage = "转换失败：未生成可用素材"
+                        if !self.uploadProgressMessage.hasPrefix("转换失败：") {
+                            self.uploadProgressMessage = "转换失败：未生成可用素材"
+                        }
                         self.uploadProgressValue = 0
                     }
                     self.requestRebuildTabs()
                 }
-                if self.pendingConvertedWebP == nil {
+                if self.pendingConvertedWebP == nil,
+                   !self.uploadProgressMessage.hasPrefix("转换失败：") {
                     self.uploadProgressMessage = "全部处理完成"
                     self.uploadProgressValue = 1
                 }
@@ -1086,6 +1093,10 @@ final class AppKitControlPanelView: NSView {
     }
 
     @objc private func addPet() {
+        guard ensureDirectDMGUnlockedIfNeeded() else {
+            return
+        }
+
         let alert = NSAlert()
         alert.messageText = "添加宠物"
         alert.informativeText = "请输入宠物名称"
@@ -1159,9 +1170,100 @@ final class AppKitControlPanelView: NSView {
     }
 
     @objc func deleteAsset(_ sender: IdentifiedButton) {
+        if let asset = appState.configuration.assets.first(where: { $0.id == sender.identifierValue }),
+           asset.isDefaultGroupAsset {
+            guard ensureDirectDMGUnlockedIfNeeded() else {
+                return
+            }
+        }
+
         appState.deleteAsset(id: sender.identifierValue)
         rebuildTabs()
     }
+
+    private func ensureDirectDMGUnlockedIfNeeded() -> Bool {
+        #if DIRECT_DMG
+        if appState.configuration.directDMGUnlocked {
+            return true
+        }
+
+        return showDirectDMGRedeemDialog()
+        #else
+        return true
+        #endif
+    }
+
+    #if DIRECT_DMG
+    private func showDirectDMGRedeemDialog() -> Bool {
+        while true {
+            let alert = NSAlert()
+            alert.messageText = "兑换码解锁"
+            alert.informativeText = """
+            该功能需要兑换码解锁。
+
+            如何购买：
+            添加微信：xiaomaidedamai
+            付款成功发放兑换码，输入后完成兑换。
+            """
+            alert.addButton(withTitle: "兑换")
+            alert.addButton(withTitle: "取消")
+            alert.accessoryView = redeemCodeAccessoryView()
+
+            guard let field = alert.accessoryView?.viewWithTag(81006) as? NSTextField else {
+                return false
+            }
+
+            let response = alert.runModal()
+            guard response == .alertFirstButtonReturn else {
+                return false
+            }
+
+            do {
+                let result = try DirectDMGRedeemCodeValidator().validate(
+                    field.stringValue,
+                    usedHashes: Set(appState.configuration.redeemedCodeHashes)
+                )
+                appState.updateConfiguration { config in
+                    config.directDMGUnlocked = true
+                    if !config.redeemedCodeHashes.contains(result.hash) {
+                        config.redeemedCodeHashes.append(result.hash)
+                    }
+                }
+                showInfoAlert(title: "兑换成功", message: "兑换成功")
+                return true
+            } catch {
+                showInfoAlert(
+                    title: "兑换失败",
+                    message: "兑换失败，请输入准确兑换码。"
+                )
+            }
+        }
+    }
+
+    private func redeemCodeAccessoryView() -> NSView {
+        let stack = NSStackView()
+        stack.orientation = .vertical
+        stack.alignment = .leading
+        stack.spacing = 10
+        stack.frame = NSRect(x: 0, y: 0, width: 360, height: 86)
+
+        let title = label("请输入 6 位字符兑换码", font: .systemFont(ofSize: 13, weight: .semibold))
+        stack.addArrangedSubview(title)
+
+        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 360, height: 44))
+        field.tag = 81006
+        field.font = .monospacedSystemFont(ofSize: 24, weight: .semibold)
+        field.alignment = .center
+        field.placeholderString = "6位字符"
+        field.maximumNumberOfLines = 1
+        field.applyDeskPetEditableAppearance()
+        field.heightAnchor.constraint(equalToConstant: 44).isActive = true
+        field.widthAnchor.constraint(equalToConstant: 360).isActive = true
+        stack.addArrangedSubview(field)
+
+        return stack
+    }
+    #endif
 
     private func refreshAssetRows() {
         guard let assetsItem = tabView.tabViewItems.first(where: { $0.identifier as? String == "assets" }),
@@ -1540,7 +1642,7 @@ final class AssetRowView: NSView {
         actions.setContentCompressionResistancePriority(.required, for: .horizontal)
         actions.addArrangedSubview(switchButton)
         let deleteButton = IdentifiedButton(title: "删除", identifierValue: asset.id, target: target, action: #selector(AppKitControlPanelView.deleteAsset(_:)))
-        deleteButton.isEnabled = !asset.isBundled
+        deleteButton.isEnabled = !asset.isBundled || asset.isDefaultGroupAsset
         actions.addArrangedSubview(deleteButton)
         row.addArrangedSubview(actions)
     }
@@ -1774,6 +1876,13 @@ final class IdentifiedPopUpButton: NSPopUpButton {
 }
 
 private extension PetAsset {
+    var isDefaultGroupAsset: Bool {
+        petID == "默认"
+            || relativePath.contains("Pets/Local/默认/")
+            || relativePath.contains("/默认/")
+            || relativePath.contains("DefaultPets/默认/")
+    }
+
     var kindLabel: String {
         switch kind {
         case .image:

@@ -153,11 +153,30 @@ final class AppState: ObservableObject {
         let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { return }
         updateConfiguration { config in
-            let pet = PetProfile(id: UUID().uuidString, name: trimmed)
+            let petID = Self.uniquePetID(preferredName: trimmed, existingPets: config.pets)
+            let pet = PetProfile(id: petID, name: trimmed)
             config.pets.append(pet)
             config.selectedPetID = pet.id
             config.idleMessages.append(contentsOf: PetConfiguration.defaultIdleMessages(for: pet.id))
         }
+    }
+
+    private static func uniquePetID(preferredName: String, existingPets: [PetProfile]) -> String {
+        let baseName = preferredName
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .replacingOccurrences(of: "/", with: "／")
+            .replacingOccurrences(of: ":", with: "：")
+        let safeName = baseName.isEmpty ? "新宠物" : baseName
+        let existingIDs = Set(existingPets.map(\.id))
+        guard existingIDs.contains(safeName) else {
+            return safeName
+        }
+
+        var index = 2
+        while existingIDs.contains("\(safeName)\(index)") {
+            index += 1
+        }
+        return "\(safeName)\(index)"
     }
 
     func presentControlPanel(section: ControlPanelSection? = nil, refreshContent: Bool = false) {

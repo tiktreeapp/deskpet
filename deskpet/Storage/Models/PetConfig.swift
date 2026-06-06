@@ -78,7 +78,7 @@ struct PetAsset: Codable, Identifiable, Equatable {
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         id = try container.decode(String.self, forKey: .id)
-        petID = try container.decodeIfPresent(String.self, forKey: .petID) ?? "default-pet"
+        petID = try container.decodeIfPresent(String.self, forKey: .petID) ?? "默认"
         name = try container.decode(String.self, forKey: .name)
         fileName = try container.decode(String.self, forKey: .fileName)
         relativePath = try container.decode(String.self, forKey: .relativePath)
@@ -223,6 +223,8 @@ struct PetConfiguration: Codable, Equatable {
     var interactionButtons: [InteractionButtonConfig]
     var idleMessages: [IdleMessageConfig]
     var appearance: AppearanceSettings
+    var directDMGUnlocked: Bool
+    var redeemedCodeHashes: [String]
 
     private enum CodingKeys: String, CodingKey {
         case selectedPetID
@@ -234,6 +236,8 @@ struct PetConfiguration: Codable, Equatable {
         case interactionButtons
         case idleMessages
         case appearance
+        case directDMGUnlocked
+        case redeemedCodeHashes
     }
 
     init(
@@ -245,7 +249,9 @@ struct PetConfiguration: Codable, Equatable {
         assets: [PetAsset],
         interactionButtons: [InteractionButtonConfig],
         idleMessages: [IdleMessageConfig],
-        appearance: AppearanceSettings
+        appearance: AppearanceSettings,
+        directDMGUnlocked: Bool = false,
+        redeemedCodeHashes: [String] = []
     ) {
         self.selectedPetID = selectedPetID
         self.pets = pets
@@ -256,33 +262,37 @@ struct PetConfiguration: Codable, Equatable {
         self.interactionButtons = interactionButtons
         self.idleMessages = idleMessages
         self.appearance = appearance
+        self.directDMGUnlocked = directDMGUnlocked
+        self.redeemedCodeHashes = redeemedCodeHashes
     }
 
     init(from decoder: Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         let decodedAssets = try container.decodeIfPresent([PetAsset].self, forKey: .assets) ?? []
-        let availablePets = try container.decodeIfPresent([PetProfile].self, forKey: .pets) ?? [PetProfile(id: "default-pet", name: "默认宠物")]
+        let availablePets = try container.decodeIfPresent([PetProfile].self, forKey: .pets) ?? [PetProfile(id: "默认", name: "默认")]
 
-        selectedPetID = try container.decodeIfPresent(String.self, forKey: .selectedPetID) ?? availablePets.first?.id ?? "default-pet"
+        selectedPetID = try container.decodeIfPresent(String.self, forKey: .selectedPetID) ?? availablePets.first?.id ?? "默认"
         pets = availablePets
-        selectedAssetID = try container.decodeIfPresent(String.self, forKey: .selectedAssetID) ?? decodedAssets.first?.id ?? "default-cat"
+        selectedAssetID = try container.decodeIfPresent(String.self, forKey: .selectedAssetID) ?? decodedAssets.first?.id ?? ""
         defaultAnimationAssetID = try container.decodeIfPresent(String.self, forKey: .defaultAnimationAssetID)
         afterInteractionAssetID = try container.decodeIfPresent(String.self, forKey: .afterInteractionAssetID)
         assets = decodedAssets.map { asset in
             var next = asset
             if next.petID.isEmpty {
-                next.petID = "default-pet"
+                next.petID = "默认"
             }
             return next
         }
         interactionButtons = try container.decodeIfPresent([InteractionButtonConfig].self, forKey: .interactionButtons) ?? PetConfiguration.default.interactionButtons
         idleMessages = try container.decodeIfPresent([IdleMessageConfig].self, forKey: .idleMessages) ?? PetConfiguration.default.idleMessages
         appearance = try container.decodeIfPresent(AppearanceSettings.self, forKey: .appearance) ?? .default
+        directDMGUnlocked = try container.decodeIfPresent(Bool.self, forKey: .directDMGUnlocked) ?? false
+        redeemedCodeHashes = try container.decodeIfPresent([String].self, forKey: .redeemedCodeHashes) ?? []
         normalizeIdleMessages()
     }
 
     mutating func normalizeIdleMessages() {
-        let fallbackPetID = selectedPetID.isEmpty ? pets.first?.id ?? "default-pet" : selectedPetID
+        let fallbackPetID = selectedPetID.isEmpty ? pets.first?.id ?? "默认" : selectedPetID
         let oldDefaultTexts = Set(["今天也要摸鱼吗？", "喵，我在这里陪你。", "休息一下，看看窗外。"])
 
         idleMessages = idleMessages.map { message in
@@ -312,26 +322,14 @@ struct PetConfiguration: Codable, Equatable {
     }
 
     static let `default` = PetConfiguration(
-        selectedPetID: "default-pet",
+        selectedPetID: "默认",
         pets: [
-            PetProfile(id: "default-pet", name: "默认宠物")
+            PetProfile(id: "默认", name: "默认")
         ],
-        selectedAssetID: "default-cat",
+        selectedAssetID: "",
         defaultAnimationAssetID: nil,
         afterInteractionAssetID: nil,
-        assets: [
-            PetAsset(
-                id: "default-cat",
-                petID: "default-pet",
-                name: "默认猫猫",
-                fileName: "default.webp",
-                relativePath: "Resources/DefaultPet/default.webp",
-                kind: .image,
-                isBundled: true,
-                sourceFileName: nil,
-                sourceRelativePath: nil
-            )
-        ],
+        assets: [],
         interactionButtons: [
             InteractionButtonConfig(
                 id: UUID().uuidString,
@@ -361,10 +359,12 @@ struct PetConfiguration: Codable, Equatable {
             )
         ],
         idleMessages: [
-            IdleMessageConfig(id: UUID().uuidString, petID: "default-pet", text: "主人，我在这里陪你：）", enabled: true),
-            IdleMessageConfig(id: UUID().uuidString, petID: "default-pet", text: "记得多喝水，主人~", enabled: true),
-            IdleMessageConfig(id: UUID().uuidString, petID: "default-pet", text: "休息一下，看看窗外~", enabled: true)
+            IdleMessageConfig(id: UUID().uuidString, petID: "默认", text: "主人，我在这里陪你：）", enabled: true),
+            IdleMessageConfig(id: UUID().uuidString, petID: "默认", text: "记得多喝水，主人~", enabled: true),
+            IdleMessageConfig(id: UUID().uuidString, petID: "默认", text: "休息一下，看看窗外~", enabled: true)
         ],
-        appearance: .default
+        appearance: .default,
+        directDMGUnlocked: false,
+        redeemedCodeHashes: []
     )
 }
