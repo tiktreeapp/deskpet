@@ -86,6 +86,7 @@ struct ConvertedWebPResult {
 @MainActor
 final class AppState: ObservableObject {
     @Published private(set) var configuration: PetConfiguration
+    @Published private(set) var availableUpdate: DeskPetUpdate?
 
     let floatingPetViewModel: FloatingPetViewModel
     private let configStore = JSONConfigStore()
@@ -99,6 +100,23 @@ final class AppState: ObservableObject {
         try? configStore.save(initialConfiguration)
         self.configuration = initialConfiguration
         self.floatingPetViewModel = FloatingPetViewModel(configuration: initialConfiguration)
+#if DIRECT_DMG
+        Task {
+            await refreshAvailableUpdate()
+        }
+#endif
+    }
+
+    func refreshAvailableUpdate() async {
+#if DIRECT_DMG
+        do {
+            availableUpdate = try await DeskPetUpdateChecker.fetchAvailableUpdate()
+        } catch {
+            availableUpdate = nil
+        }
+#else
+        availableUpdate = nil
+#endif
     }
 
     func updateConfiguration(_ transform: (inout PetConfiguration) -> Void) {
@@ -1090,6 +1108,7 @@ final class AppState: ObservableObject {
     func availableVoices() -> [VoiceOption] {
         loadVoices(
             from: [
+                (Bundle.main.resourceURL, "Resources"),
                 (Bundle.main.resourceURL?.appendingPathComponent("Resources/Sounds"), "Resources/Sounds"),
                 (DeskPetDirectories.sounds, "Sounds"),
                 (Bundle.main.resourceURL?.appendingPathComponent("Sounds"), "Sounds")

@@ -225,6 +225,43 @@ DeskPet-DirectDMG
 - UI 层不直接读写文件系统
 - 新增功能优先延续现有 `App -> UI -> Storage` 分层
 
+## 官网 DMG 版本更新检查
+
+仅 `DeskPet-DirectDMG` 会读取 `Info.plist` 中的 `DeskPetUpdateManifestURL` 并请求远程更新清单；当远程版本高于本机 `MARKETING_VERSION` / `CURRENT_PROJECT_VERSION` 时，`设置/信息` 标签显示红点，并在版本号下方显示绿色升级按钮。
+
+`DeskPet-AppStore` 不接入该 R2/官网更新检查，App Store 版本更新遵循 Mac App Store 自身规则；设置页只显示本机软件版本号。
+
+打包官网 DMG 前，在 `DeskPet-DirectDMG` Target 的 Build Settings 中设置：
+
+```text
+DESKPET_UPDATE_MANIFEST_URL = https://你的域名/deskpet/update.json
+```
+
+远程 JSON 支持平铺格式：
+
+```json
+{
+  "version": "1.0",
+  "build": 32,
+  "download_url": "https://你的域名/DeskPet.dmg",
+  "release_notes": "更新说明"
+}
+```
+
+也支持使用 `dmg` 渠道字段：
+
+```json
+{
+  "dmg": {
+    "version": "1.0",
+    "build": 32,
+    "download_url": "https://你的域名/DeskPet.dmg"
+  }
+}
+```
+
+覆盖安装不会清除用户新增宠物、素材、声音或交互设置；这些数据保存在 App 容器的 Application Support 目录中，版本号显示则始终从当前运行的 App Bundle 自动读取。
+
 ## 建议清理项（不影响运行）
 
 - 删除或重命名易混淆目录（例如普通 `assets`）

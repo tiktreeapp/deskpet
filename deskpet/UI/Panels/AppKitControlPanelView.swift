@@ -64,6 +64,12 @@ final class AppKitControlPanelView: NSView {
             tabView.topAnchor.constraint(equalTo: topAnchor, constant: 16),
             tabView.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -16)
         ])
+        appState.$availableUpdate
+            .dropFirst()
+            .sink { [weak self] _ in
+                self?.rebuildTabs()
+            }
+            .store(in: &cancellables)
     }
 
     private func rebuildTabs() {
@@ -106,7 +112,9 @@ final class AppKitControlPanelView: NSView {
 
     private func addTab(id: String, title: String) {
         let item = NSTabViewItem(identifier: id)
-        item.label = title
+        item.label = id == ControlPanelSection.settingsInfo.rawValue && appState.availableUpdate != nil
+            ? "\(title) 🔴"
+            : title
         item.view = placeholderView(title: title)
         tabView.addTabViewItem(item)
     }
@@ -677,6 +685,23 @@ final class AppKitControlPanelView: NSView {
         content.addArrangedSubview(menuGroup)
         menuGroup.widthAnchor.constraint(equalTo: content.widthAnchor).isActive = true
 
+        let versionStack = NSStackView()
+        versionStack.orientation = .vertical
+        versionStack.alignment = .centerX
+        versionStack.spacing = 8
+        content.addArrangedSubview(versionStack)
+
+        let version = label(appVersionDisplayText(), font: .systemFont(ofSize: 12, weight: .regular))
+        version.textColor = .secondaryLabelColor
+        version.alignment = .center
+        versionStack.addArrangedSubview(version)
+
+        if let update = appState.availableUpdate {
+            let updateButton = greenButton(title: "升级到 \(update.displayVersion)", action: #selector(openAvailableUpdate))
+            updateButton.toolTip = update.releaseNotes
+            versionStack.addArrangedSubview(updateButton)
+        }
+
         NSLayoutConstraint.activate([
             content.leadingAnchor.constraint(equalTo: root.leadingAnchor),
             content.trailingAnchor.constraint(equalTo: root.trailingAnchor),
@@ -685,6 +710,24 @@ final class AppKitControlPanelView: NSView {
         ])
 
         return root
+    }
+
+    private func appVersionDisplayText() -> String {
+        let info = Bundle.main.infoDictionary
+        let marketingVersion = info?["CFBundleShortVersionString"] as? String ?? "1.0"
+        let buildVersion = info?["CFBundleVersion"] as? String ?? "1"
+#if DIRECT_DMG
+        return "软件版本：DeskPet dmg-\(marketingVersion) (\(buildVersion))"
+#else
+        return "软件版本：DeskPet-\(marketingVersion) (\(buildVersion))"
+#endif
+    }
+
+    @objc private func openAvailableUpdate() {
+        guard let url = appState.availableUpdate?.downloadURL else {
+            return
+        }
+        NSWorkspace.shared.open(url)
     }
 
     private func settingsMenuGroupView() -> NSView {
