@@ -19,7 +19,7 @@ struct JSONConfigStore {
             let url = DeskPetDirectories.userConfig
 
             guard FileManager.default.fileExists(atPath: url.path) else {
-                let config = PetConfiguration.default
+                let config = normalized(syncWithFileSystem(.default))
                 try save(config)
                 return config
             }
@@ -51,8 +51,13 @@ struct JSONConfigStore {
         let localDir = DeskPetDirectories.localPetAssets
         let uncategorizedDir = localDir.appendingPathComponent("未分类")
         let defaultDir = localDir.appendingPathComponent("默认")
+        let legacyDefaultDir = localDir.appendingPathComponent("default-pet")
         
         do {
+            if fm.fileExists(atPath: legacyDefaultDir.path) {
+                try? fm.removeItem(at: legacyDefaultDir)
+            }
+
             try installBundledDefaultAssetsIfNeeded(to: defaultDir)
 
             let items = try fm.contentsOfDirectory(at: localDir, includingPropertiesForKeys: [.isDirectoryKey])
@@ -89,16 +94,22 @@ struct JSONConfigStore {
             
             var newPets = [PetProfile]()
             var newAssets = [PetAsset]()
+            let existingPetNamesByID = Dictionary(uniqueKeysWithValues: syncedConfig.pets.map { ($0.id, $0.name) })
             
             for dir in groupDirs {
                 let petName = dir.lastPathComponent
                 let petID = petName
                 
-                // PetProfile.id is let; always create a fresh profile keyed by folder name
-                let profile = PetProfile(id: petID, name: petName)
-                newPets.append(profile)
-                
                 let assetURLs = (try? fm.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)) ?? []
+                let existingDisplayName = existingPetNamesByID[petID].flatMap { name in
+                    name.isEmpty || Self.isUUIDLike(name) ? nil : name
+                }
+                let displayName = existingDisplayName
+                    ?? Self.inferredPetName(from: assetURLs)
+                    ?? petName
+                let profile = PetProfile(id: petID, name: displayName)
+                newPets.append(profile)
+
                 for assetURL in assetURLs {
                     let ext = assetURL.pathExtension.lowercased()
                     guard ext == "webp" || ext == "mov" || ext == "gif" else { continue }
@@ -188,8 +199,50 @@ struct JSONConfigStore {
         }
     }
 
+    private static func isUUIDLike(_ value: String) -> Bool {
+        let pattern = #"^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$"#
+        return value.range(of: pattern, options: .regularExpression) != nil
+    }
+
+    private static func inferredPetName(from assetURLs: [URL]) -> String? {
+        let stopCharacters = Set("在向吃要洗玩打走跑坐躺睡站跳转摇舔看来去飞钻扑抓滚叫喝")
+        let candidates = assetURLs.compactMap { url -> String? in
+            let ext = url.pathExtension.lowercased()
+            guard ["webp", "mov", "gif"].contains(ext) else { return nil }
+
+            var name = url.deletingPathExtension().lastPathComponent
+            if name.hasPrefix("影 ") {
+                name.removeFirst(2)
+            } else if name.hasPrefix("影") {
+                name.removeFirst()
+            }
+            name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+
+            var result = ""
+            for character in name {
+                if stopCharacters.contains(character) {
+                    break
+                }
+                if character.isNumber {
+                    break
+                }
+                result.append(character)
+            }
+            let trimmed = result.trimmingCharacters(in: .whitespacesAndNewlines)
+            return trimmed.isEmpty ? nil : trimmed
+        }
+
+        return Dictionary(grouping: candidates, by: { $0 })
+            .max { lhs, rhs in lhs.value.count < rhs.value.count }?
+            .key
+    }
+
     private func normalized(_ config: PetConfiguration) -> PetConfiguration {
         var normalizedConfig = config
+        normalizedConfig.normalizeIdleMessages()
+        normalizedConfig.pets.removeAll { $0.id == "default-pet" || $0.name == "default-pet" }
+        normalizedConfig.assets.removeAll { $0.petID == "default-pet" }
+        normalizedConfig.idleMessages.removeAll { $0.petID == "default-pet" }
 
         // 兜底：如果宠物列表为空，使用"默认"分组
         if normalizedConfig.pets.isEmpty {

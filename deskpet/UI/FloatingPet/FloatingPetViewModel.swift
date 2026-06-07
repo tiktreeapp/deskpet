@@ -176,6 +176,7 @@ final class FloatingPetViewModel: ObservableObject {
         if fileName.isEmpty { return nil }
 
         let bundleCandidates: [URL?] = [
+            Bundle.main.resourceURL?.appendingPathComponent(fileName),
             Bundle.main.resourceURL?.appendingPathComponent("Resources/Sounds").appendingPathComponent(fileName),
             Bundle.main.resourceURL?.appendingPathComponent("Sounds").appendingPathComponent(fileName)
         ]
