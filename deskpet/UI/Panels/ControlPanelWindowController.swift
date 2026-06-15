@@ -8,7 +8,7 @@ import AppKit
 enum ControlPanelSection: String {
     case assets
     case interactions
-    case idle
+    case healthGuardian
     case appearance
     case settingsInfo
 }

@@ -74,9 +74,21 @@ final class FloatingPetWindowController: NSWindowController {
                 panel.displayIfNeeded()
             }
             .store(in: &cancellables)
+
+        viewModel.$isPetVisible
+            .removeDuplicates()
+            .sink { [weak panel] isVisible in
+                guard let panel else { return }
+                if isVisible {
+                    panel.orderFrontRegardless()
+                } else {
+                    panel.orderOut(nil)
+                }
+            }
+            .store(in: &cancellables)
     }
 
     private static func windowSize(for petSize: CGFloat) -> NSSize {
-        NSSize(width: petSize + 170, height: petSize + 96)
+        NSSize(width: petSize + 170, height: petSize + 190)
     }
 }

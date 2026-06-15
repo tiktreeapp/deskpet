@@ -6,6 +6,7 @@
 import AppKit
 import AVFoundation
 import Combine
+import CoreFoundation
 import ImageIO
 
 @MainActor
@@ -15,13 +16,19 @@ final class AppKitFloatingPetView: NSView {
     private let mediaView = PetMediaPlaybackView()
     private let bubbleContainer = NSView()
     private let bubbleLabel = NSTextField(labelWithString: "")
+    private let countdownContainer = NSView()
+    private let countdownLabel = NSTextField(labelWithString: "")
     private let buttonStack = NSStackView()
     private let settingsButton = FloatingActionButton(title: "设置", target: nil, action: nil)
     private let quitButton = FloatingActionButton(title: "退出", target: nil, action: nil)
     private var cancellables = Set<AnyCancellable>()
     private let resolver = PetAssetResolver()
     private var loadedMediaURL: URL?
+    private var loadedAssetID: String?
+    private var loadedPlaybackID = UUID()
     private var prewarmTask: Task<Void, Never>?
+    private var latestBubbleText: String?
+    private var latestGuardianReminderText: String?
     private static let floatingButtonWidth: CGFloat = 108
     private static let floatingButtonHeight: CGFloat = 32
     private static let floatingButtonCornerRadius: CGFloat = 10
@@ -38,6 +45,7 @@ final class AppKitFloatingPetView: NSView {
         bindViewModel()
         rebuildInteractionButtons()
         refreshMedia()
+        prewarmPrimaryAssets(includeInteractionAssets: true)
         refreshLayout()
     }
 
@@ -69,18 +77,22 @@ final class AppKitFloatingPetView: NSView {
     }
 
     override func mouseEntered(with event: NSEvent) {
+        guard !viewModel.isBlockingInteraction else { return }
         viewModel.setHovering(true)
     }
 
     override func mouseExited(with event: NSEvent) {
+        guard !viewModel.isBlockingInteraction else { return }
         viewModel.setHovering(false)
     }
 
     override func rightMouseDown(with event: NSEvent) {
+        guard !viewModel.isBlockingInteraction else { return }
         controlPanelAction()
     }
 
     override func mouseDown(with event: NSEvent) {
+        guard !viewModel.isBlockingInteraction else { return }
         let clickPoint = convert(event.locationInWindow, from: nil)
         if !settingsButton.isHidden, settingsButton.frame.contains(clickPoint) {
             openSettings()
@@ -91,14 +103,9 @@ final class AppKitFloatingPetView: NSView {
             return
         }
 
-        let initialOrigin = window?.frame.origin
         viewModel.setDragging(true)
         window?.performDrag(with: event)
         viewModel.setDragging(false)
-
-        if initialOrigin == window?.frame.origin {
-            viewModel.triggerPrimaryTap()
-        }
     }
 
     private func setupSubviews() {
@@ -110,28 +117,60 @@ final class AppKitFloatingPetView: NSView {
         bubbleLabel.isSelectable = false
         bubbleLabel.isBezeled = false
         bubbleLabel.drawsBackground = false
-        bubbleLabel.textColor = .labelColor
+        bubbleLabel.textColor = NSColor.black.withAlphaComponent(0.86)
         bubbleLabel.font = .systemFont(ofSize: 14, weight: .semibold)
-        bubbleLabel.alignment = .left
+        bubbleLabel.alignment = .center
         bubbleLabel.lineBreakMode = .byWordWrapping
         bubbleLabel.maximumNumberOfLines = 3
         bubbleLabel.translatesAutoresizingMaskIntoConstraints = false
 
         bubbleContainer.wantsLayer = true
-        bubbleContainer.layer?.backgroundColor = NSColor.windowBackgroundColor.withAlphaComponent(0.94).cgColor
-        bubbleContainer.layer?.borderColor = NSColor.separatorColor.withAlphaComponent(0.3).cgColor
-        bubbleContainer.layer?.borderWidth = 1
-        bubbleContainer.layer?.cornerRadius = 14
-        bubbleContainer.layer?.masksToBounds = true
+        bubbleContainer.layer?.backgroundColor = NSColor.white.cgColor
+        bubbleContainer.layer?.borderColor = NSColor.clear.cgColor
+        bubbleContainer.layer?.borderWidth = 0
+        bubbleContainer.layer?.cornerRadius = Self.floatingButtonCornerRadius
+        bubbleContainer.layer?.shadowColor = NSColor.black.cgColor
+        bubbleContainer.layer?.shadowOpacity = 0.14
+        bubbleContainer.layer?.shadowOffset = NSSize(width: 0, height: -1)
+        bubbleContainer.layer?.shadowRadius = 5
+        bubbleContainer.layer?.masksToBounds = false
         bubbleContainer.isHidden = true
         bubbleContainer.addSubview(bubbleLabel)
         addSubview(bubbleContainer)
 
         NSLayoutConstraint.activate([
-            bubbleLabel.leadingAnchor.constraint(equalTo: bubbleContainer.leadingAnchor, constant: 12),
-            bubbleLabel.trailingAnchor.constraint(equalTo: bubbleContainer.trailingAnchor, constant: -12),
+            bubbleLabel.leadingAnchor.constraint(equalTo: bubbleContainer.leadingAnchor, constant: 18),
+            bubbleLabel.trailingAnchor.constraint(equalTo: bubbleContainer.trailingAnchor, constant: -18),
             bubbleLabel.topAnchor.constraint(equalTo: bubbleContainer.topAnchor, constant: 8),
             bubbleLabel.bottomAnchor.constraint(equalTo: bubbleContainer.bottomAnchor, constant: -8)
+        ])
+
+        countdownLabel.isEditable = false
+        countdownLabel.isSelectable = false
+        countdownLabel.isBezeled = false
+        countdownLabel.drawsBackground = false
+        countdownLabel.textColor = NSColor.black.withAlphaComponent(0.9)
+        countdownLabel.font = .monospacedDigitSystemFont(ofSize: 24, weight: .bold)
+        countdownLabel.alignment = .center
+        countdownLabel.translatesAutoresizingMaskIntoConstraints = false
+
+        countdownContainer.wantsLayer = true
+        countdownContainer.layer?.backgroundColor = NSColor.white.cgColor
+        countdownContainer.layer?.cornerRadius = 14
+        countdownContainer.layer?.shadowColor = NSColor.black.cgColor
+        countdownContainer.layer?.shadowOpacity = 0.14
+        countdownContainer.layer?.shadowOffset = NSSize(width: 0, height: -1)
+        countdownContainer.layer?.shadowRadius = 5
+        countdownContainer.layer?.masksToBounds = false
+        countdownContainer.isHidden = true
+        countdownContainer.addSubview(countdownLabel)
+        addSubview(countdownContainer)
+
+        NSLayoutConstraint.activate([
+            countdownLabel.leadingAnchor.constraint(equalTo: countdownContainer.leadingAnchor, constant: 18),
+            countdownLabel.trailingAnchor.constraint(equalTo: countdownContainer.trailingAnchor, constant: -18),
+            countdownLabel.topAnchor.constraint(equalTo: countdownContainer.topAnchor, constant: 10),
+            countdownLabel.bottomAnchor.constraint(equalTo: countdownContainer.bottomAnchor, constant: -10)
         ])
 
         buttonStack.orientation = .vertical
@@ -170,20 +209,36 @@ final class AppKitFloatingPetView: NSView {
             .sink { [weak self] _ in
                 self?.rebuildInteractionButtons()
                 self?.refreshLayout()
+                self?.prewarmPrimaryAssets(includeInteractionAssets: true)
             }
             .store(in: &cancellables)
 
-        viewModel.$activeAsset
-            .sink { [weak self] asset in
-                self?.refreshMedia(asset: asset)
+        Publishers.CombineLatest(viewModel.$activeAsset, viewModel.$activeAssetPlaybackID)
+            .sink { [weak self] asset, playbackID in
+                self?.refreshMedia(asset: asset, playbackID: playbackID)
             }
             .store(in: &cancellables)
 
         viewModel.$bubbleText
             .sink { [weak self] text in
                 guard let self else { return }
-                self.bubbleLabel.stringValue = text ?? ""
-                self.bubbleContainer.isHidden = text == nil
+                self.latestBubbleText = text
+                self.updateTopMessagePresentation()
+            }
+            .store(in: &cancellables)
+
+        viewModel.$guardianReminderText
+            .sink { [weak self] text in
+                self?.latestGuardianReminderText = text
+                self?.updateTopMessagePresentation()
+            }
+            .store(in: &cancellables)
+
+        viewModel.$guardianCountdownText
+            .sink { [weak self] text in
+                guard let self else { return }
+                self.countdownLabel.stringValue = text ?? ""
+                self.countdownContainer.isHidden = text == nil
                 self.refreshLayout()
             }
             .store(in: &cancellables)
@@ -194,10 +249,7 @@ final class AppKitFloatingPetView: NSView {
                 self?.settingsButton.isHidden = !isShowing
                 self?.quitButton.isHidden = !isShowing
                 if isShowing {
-                    self?.prewarmInteractionAssets()
-                } else {
-                    self?.prewarmTask?.cancel()
-                    self?.prewarmTask = nil
+                    self?.prewarmPrimaryAssets(includeInteractionAssets: true)
                 }
             }
             .store(in: &cancellables)
@@ -209,7 +261,7 @@ final class AppKitFloatingPetView: NSView {
             $0.removeFromSuperview()
         }
 
-        for item in viewModel.configuration.interactionButtons {
+        for item in visibleInteractionButtons() {
             let button = InteractionActionButton(interactionID: item.id, title: interactionTitle(for: item))
             button.target = self
             button.action = #selector(runInteraction(_:))
@@ -231,18 +283,35 @@ final class AppKitFloatingPetView: NSView {
         return emoji.isEmpty ? name : "\(emoji) \(name)"
     }
 
-    private func prewarmInteractionAssets() {
+    private func visibleInteractionButtons() -> [InteractionButtonConfig] {
+        viewModel.configuration.interactionButtons(for: viewModel.configuration.selectedPetID)
+    }
+
+    private func prewarmPrimaryAssets(includeInteractionAssets: Bool = false) {
         prewarmTask?.cancel()
-        let actionAssets = viewModel.configuration.interactionButtons.compactMap { interaction -> PetAsset? in
-            guard let actionAssetID = interaction.actionAssetID else {
-                return nil
+        var assetsToPrewarm = [PetAsset]()
+        if let activeAsset = viewModel.activeAsset {
+            assetsToPrewarm.append(activeAsset)
+        }
+        if includeInteractionAssets {
+            let actionAssets = visibleInteractionButtons().compactMap { interaction -> PetAsset? in
+                guard let actionAssetID = interaction.actionAssetID else {
+                    return nil
+                }
+                return viewModel.configuration.assets.first { $0.id == actionAssetID }
             }
-            return viewModel.configuration.assets.first { $0.id == actionAssetID }
+            assetsToPrewarm.append(contentsOf: actionAssets)
+        }
+
+        var deduplicatedAssets = [PetAsset]()
+        var seenAssetIDs = Set<String>()
+        for asset in assetsToPrewarm where seenAssetIDs.insert(asset.id).inserted {
+            deduplicatedAssets.append(asset)
         }
 
         prewarmTask = Task { [weak self] in
             guard let self else { return }
-            for asset in actionAssets where !Task.isCancelled {
+            for asset in deduplicatedAssets where !Task.isCancelled {
                 guard let url = self.resolver.url(for: asset) else {
                     continue
                 }
@@ -281,48 +350,63 @@ final class AppKitFloatingPetView: NSView {
         )
     }
 
-    private func refreshMedia(asset: PetAsset? = nil) {
+    private func refreshMedia(asset: PetAsset? = nil, playbackID: UUID? = nil) {
         let assetToLoad = asset ?? viewModel.activeAsset
+        let nextPlaybackID = playbackID ?? viewModel.activeAssetPlaybackID
 
         guard let assetToLoad, let url = resolver.url(for: assetToLoad) else {
+            loadedAssetID = nil
             loadedMediaURL = nil
+            loadedPlaybackID = nextPlaybackID
             mediaView.showPlaceholder(label: "DeskPet")
             return
         }
 
-        guard loadedMediaURL != url else {
+        guard loadedMediaURL != url || loadedAssetID != assetToLoad.id || loadedPlaybackID != nextPlaybackID else {
             return
         }
 
+        loadedAssetID = assetToLoad.id
         loadedMediaURL = url
+        loadedPlaybackID = nextPlaybackID
         mediaView.load(url: url, fileExtension: assetToLoad.fileExtension)
     }
 
     private func refreshLayout() {
         let petSize = viewModel.petSize
-        let topPadding: CGFloat = 64
+        let hasBubble = !bubbleContainer.isHidden
+        let hasCountdown = !countdownContainer.isHidden
+        let baseTopPadding: CGFloat = 64
+        let topPadding: CGFloat = hasBubble || hasCountdown ? 144 : baseTopPadding
         mediaView.frame = CGRect(x: 0, y: topPadding, width: petSize, height: petSize)
         buttonStack.frame = CGRect(
             x: petSize + 14,
-            y: topPadding + 24,
+            y: baseTopPadding + 24,
             width: Self.floatingButtonWidth,
             height: 180
         )
 
         let settingsX = buttonStack.frame.minX
         let settingsHeight = Self.floatingButtonHeight
-        let settingsY = mediaView.frame.maxY - settingsHeight - 64
+        let settingsY = baseTopPadding + petSize - settingsHeight - 64
         settingsButton.frame = CGRect(x: settingsX, y: settingsY, width: Self.floatingButtonWidth, height: settingsHeight)
 
         quitButton.frame = CGRect(x: settingsX, y: settingsY + settingsHeight + 8, width: Self.floatingButtonWidth, height: settingsHeight)
 
-        let bubbleWidth: CGFloat = min(260, max(150, petSize))
-        let bubbleHeight = measuredBubbleHeight(width: bubbleWidth - 24)
+        let bubbleSize = measuredBubbleSize(maxWidth: min(320, max(180, petSize + 40)))
         bubbleContainer.frame = CGRect(
-            x: max(0, (petSize - bubbleWidth) / 2),
+            x: max(0, (petSize - bubbleSize.width) / 2),
             y: 8,
-            width: bubbleWidth,
-            height: bubbleHeight
+            width: bubbleSize.width,
+            height: bubbleSize.height
+        )
+
+        let countdownSize = measuredCountdownSize()
+        countdownContainer.frame = CGRect(
+            x: max(0, (petSize - countdownSize.width) / 2),
+            y: bubbleContainer.frame.maxY + (hasBubble ? 8 : 0),
+            width: countdownSize.width,
+            height: countdownSize.height
         )
     }
 
@@ -340,19 +424,43 @@ final class AppKitFloatingPetView: NSView {
         NSApplication.shared.terminate(nil)
     }
 
-    private func measuredBubbleHeight(width: CGFloat) -> CGFloat {
+    private func measuredBubbleSize(maxWidth: CGFloat) -> NSSize {
         guard !bubbleLabel.stringValue.isEmpty else {
-            return 42
+            return NSSize(width: 96, height: 42)
         }
 
         let attributes: [NSAttributedString.Key: Any] = [.font: bubbleLabel.font as Any]
+        let singleLineWidth = ceil((bubbleLabel.stringValue as NSString).size(withAttributes: attributes).width)
+        let horizontalPadding: CGFloat = 36
+        let constrainedTextWidth = min(maxWidth - horizontalPadding, max(80, singleLineWidth))
         let rect = (bubbleLabel.stringValue as NSString).boundingRect(
-            with: NSSize(width: width, height: .greatestFiniteMagnitude),
+            with: NSSize(width: constrainedTextWidth, height: .greatestFiniteMagnitude),
             options: [.usesLineFragmentOrigin, .usesFontLeading],
             attributes: attributes
         )
+        let textWidth = ceil(rect.width)
         let textHeight = ceil(rect.height)
-        return min(110, max(42, textHeight + 16))
+        return NSSize(
+            width: min(maxWidth, max(96, textWidth + horizontalPadding)),
+            height: min(110, max(42, textHeight + 16))
+        )
+    }
+
+    private func measuredCountdownSize() -> NSSize {
+        guard !countdownLabel.stringValue.isEmpty else {
+            return NSSize(width: 0, height: 0)
+        }
+
+        let attributes: [NSAttributedString.Key: Any] = [.font: countdownLabel.font as Any]
+        let textSize = ceil((countdownLabel.stringValue as NSString).size(withAttributes: attributes).width)
+        return NSSize(width: max(132, textSize + 36), height: 50)
+    }
+
+    private func updateTopMessagePresentation() {
+        let displayText = latestGuardianReminderText ?? latestBubbleText
+        bubbleLabel.stringValue = displayText ?? ""
+        bubbleContainer.isHidden = displayText == nil
+        refreshLayout()
     }
 
     fileprivate static func videoPlaceholderImage(label: String) -> NSImage {
@@ -408,14 +516,108 @@ final class AppKitFloatingPetView: NSView {
 }
 
 class FloatingActionButton: NSButton {
+    private enum VisualState {
+        case normal
+        case hover
+        case selected
+    }
+
+    private var selectedResetTask: Task<Void, Never>?
+    private var isPointerInside = false
+
+    override init(frame frameRect: NSRect) {
+        super.init(frame: frameRect)
+        updateAppearance(for: .normal)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool {
         true
     }
 
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        trackingAreas.forEach(removeTrackingArea)
+        addTrackingArea(
+            NSTrackingArea(
+                rect: bounds,
+                options: [.activeAlways, .inVisibleRect, .mouseEnteredAndExited],
+                owner: self,
+                userInfo: nil
+            )
+        )
+    }
+
+    override func resetCursorRects() {
+        discardCursorRects()
+        addCursorRect(bounds, cursor: .pointingHand)
+    }
+
+    override func mouseEntered(with event: NSEvent) {
+        isPointerInside = true
+        guard selectedResetTask == nil else { return }
+        updateAppearance(for: .hover)
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        isPointerInside = false
+        guard selectedResetTask == nil else { return }
+        updateAppearance(for: .normal)
+    }
+
     override func mouseDown(with event: NSEvent) {
         isHighlighted = true
+        activateSelectedState()
         sendAction(action, to: target)
         isHighlighted = false
+    }
+
+    private func activateSelectedState() {
+        selectedResetTask?.cancel()
+        updateAppearance(for: .selected)
+        selectedResetTask = Task { @MainActor [weak self] in
+            try? await Task.sleep(nanoseconds: 1_000_000_000)
+            guard let self else { return }
+            self.selectedResetTask = nil
+            self.updateAppearance(for: self.isPointerInside ? .hover : .normal)
+        }
+    }
+
+    private func updateAppearance(for state: VisualState) {
+        wantsLayer = true
+        let titleColor: NSColor
+        switch state {
+        case .normal:
+            layer?.backgroundColor = NSColor.white.cgColor
+            layer?.borderColor = NSColor.clear.cgColor
+            layer?.borderWidth = 0
+            layer?.shadowOpacity = 0.14
+            titleColor = NSColor.black.withAlphaComponent(0.86)
+        case .hover:
+            layer?.backgroundColor = NSColor.white.withAlphaComponent(0.96).cgColor
+            layer?.borderColor = NSColor.systemBlue.withAlphaComponent(0.18).cgColor
+            layer?.borderWidth = 1
+            layer?.shadowOpacity = 0.18
+            titleColor = NSColor.black.withAlphaComponent(0.9)
+        case .selected:
+            layer?.backgroundColor = NSColor.selectedControlColor.withAlphaComponent(0.5).cgColor
+            layer?.borderColor = NSColor.selectedControlColor.withAlphaComponent(0.72).cgColor
+            layer?.borderWidth = 1.5
+            layer?.shadowOpacity = 0.22
+            titleColor = NSColor.labelColor
+        }
+        contentTintColor = titleColor
+        attributedTitle = NSAttributedString(
+            string: title.trimmingCharacters(in: .whitespaces),
+            attributes: [
+                .font: NSFont.systemFont(ofSize: 14, weight: .semibold),
+                .foregroundColor: titleColor
+            ]
+        )
     }
 }
 
@@ -455,11 +657,14 @@ final class PetMediaPlaybackView: NSView {
     private var player: AVPlayer?
     private var endObserver: NSObjectProtocol?
     private var statusObserver: NSKeyValueObservation?
+    private var imageLoadTask: Task<Void, Never>?
+    private var activeLoadToken = UUID()
+    private var hasRenderedMedia = false
 
     private static var frameCache: [FrameCacheKey: [Frame]] = [:]
     private static var frameCacheOrder: [FrameCacheKey] = []
     private static var pendingPrewarms = Set<FrameCacheKey>()
-    private static let maxCachedAssets = 3
+    private static let maxCachedAssets = 10
     private static let maxAnimatedImagePixelSize = 512
 
     override init(frame frameRect: NSRect) {
@@ -472,6 +677,7 @@ final class PetMediaPlaybackView: NSView {
     }
 
     deinit {
+        imageLoadTask?.cancel()
         if let endObserver {
             NotificationCenter.default.removeObserver(endObserver)
         }
@@ -496,13 +702,17 @@ final class PetMediaPlaybackView: NSView {
     }
 
     func load(url: URL, fileExtension: String) {
-        stopPlayback()
+        imageLoadTask?.cancel()
+        let loadToken = UUID()
+        activeLoadToken = loadToken
+        stopPlayback(clearImage: false)
+        prepareSwitchTransition()
 
         switch fileExtension {
         case "webp":
-            loadAnimatedImage(url: url, label: "WEBP")
+            loadAnimatedImage(url: url, label: "WEBP", loadToken: loadToken)
         case "gif":
-            loadAnimatedImage(url: url, label: "GIF")
+            loadAnimatedImage(url: url, label: "GIF", loadToken: loadToken)
         case "webm", "mp4", "mov":
             loadVideo(url: url)
         default:
@@ -533,8 +743,11 @@ final class PetMediaPlaybackView: NSView {
     }
 
     func showPlaceholder(label: String) {
+        imageLoadTask?.cancel()
         stopPlayback()
+        prepareSwitchTransition()
         imageLayer.contents = Self.placeholderImage(label: label)
+        hasRenderedMedia = true
     }
 
     func loadThumbnail(url: URL, fileExtension: String) {
@@ -552,15 +765,33 @@ final class PetMediaPlaybackView: NSView {
         }
     }
 
-    private func loadAnimatedImage(url: URL, label: String) {
-        let loadedFrames = Self.loadFrames(from: url, maxPixelSize: animationMaxPixelSize())
+    private func loadAnimatedImage(url: URL, label: String, loadToken: UUID) {
+        let maxPixelSize = Self.maxAnimatedImagePixelSize
+        if let cachedFrames = Self.cachedFrames(from: url, maxPixelSize: maxPixelSize) {
+            applyAnimatedFrames(cachedFrames, label: label, loadToken: loadToken)
+            return
+        }
 
+        let decodeTask = Task.detached(priority: .userInitiated) {
+            Self.decodeFrames(from: url, maxPixelSize: maxPixelSize)
+        }
+        imageLoadTask = Task { [weak self] in
+            let loadedFrames = await decodeTask.value
+            guard let self else { return }
+            Self.storeFrames(loadedFrames, for: url, maxPixelSize: maxPixelSize)
+            self.applyAnimatedFrames(loadedFrames, label: label, loadToken: loadToken)
+        }
+    }
+
+    private func applyAnimatedFrames(_ loadedFrames: [Frame], label: String, loadToken: UUID) {
+        guard activeLoadToken == loadToken else { return }
         guard !loadedFrames.isEmpty else {
             showPlaceholder(label: label)
             return
         }
 
         imageLayer.contents = loadedFrames[0].image
+        hasRenderedMedia = true
 
         guard loadedFrames.count > 1 else {
             return
@@ -581,6 +812,7 @@ final class PetMediaPlaybackView: NSView {
         layer.videoGravity = .resizeAspect
         layer.backgroundColor = NSColor.clear.cgColor
         layer.frame = bounds
+        layer.opacity = 0
 
         self.player = player
         self.playerLayer = layer
@@ -592,6 +824,8 @@ final class PetMediaPlaybackView: NSView {
                 switch item.status {
                 case .readyToPlay:
                     self.imageLayer.contents = nil
+                    self.fadeInPlayerLayer()
+                    self.hasRenderedMedia = true
                     player.play()
                 case .failed:
                     self.playerLayer?.removeFromSuperlayer()
@@ -654,7 +888,28 @@ final class PetMediaPlaybackView: NSView {
         imageLayer.add(animation, forKey: "webp.contents")
     }
 
-    private func stopPlayback() {
+    private func prepareSwitchTransition() {
+        guard hasRenderedMedia else { return }
+        let transition = CATransition()
+        transition.type = .fade
+        transition.subtype = .fromRight
+        transition.duration = 0.22
+        transition.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+        layer?.add(transition, forKey: "deskpet.media.transition")
+    }
+
+    private func fadeInPlayerLayer() {
+        guard let playerLayer else { return }
+        let animation = CABasicAnimation(keyPath: "opacity")
+        animation.fromValue = 0
+        animation.toValue = 1
+        animation.duration = 0.22
+        animation.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+        playerLayer.opacity = 1
+        playerLayer.add(animation, forKey: "deskpet.media.player.fadein")
+    }
+
+    private func stopPlayback(clearImage: Bool = true) {
         imageLayer.removeAllAnimations()
 
         if let endObserver {
@@ -670,7 +925,9 @@ final class PetMediaPlaybackView: NSView {
         player = nil
         playerLayer?.removeFromSuperlayer()
         playerLayer = nil
-        imageLayer.contents = nil
+        if clearImage {
+            imageLayer.contents = nil
+        }
     }
 
     private func animationMaxPixelSize() -> Int {
@@ -692,6 +949,22 @@ final class PetMediaPlaybackView: NSView {
         touchCache(key)
         trimCacheIfNeeded()
         return frames
+    }
+
+    private static func cachedFrames(from url: URL, maxPixelSize: Int) -> [Frame]? {
+        let key = FrameCacheKey(url: url, maxPixelSize: maxPixelSize)
+        guard let cached = frameCache[key] else {
+            return nil
+        }
+        touchCache(key)
+        return cached
+    }
+
+    private static func storeFrames(_ frames: [Frame], for url: URL, maxPixelSize: Int) {
+        let key = FrameCacheKey(url: url, maxPixelSize: maxPixelSize)
+        frameCache[key] = frames
+        touchCache(key)
+        trimCacheIfNeeded()
     }
 
     nonisolated private static func decodeFrames(from url: URL, maxPixelSize: Int) -> [Frame] {

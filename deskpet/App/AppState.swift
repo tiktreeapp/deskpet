@@ -122,6 +122,7 @@ final class AppState: ObservableObject {
     func updateConfiguration(_ transform: (inout PetConfiguration) -> Void) {
         var nextConfiguration = configuration
         transform(&nextConfiguration)
+        nextConfiguration.normalizeInteractionConfiguration()
         nextConfiguration.normalizeIdleMessages()
         configuration = nextConfiguration
         floatingPetViewModel.apply(configuration: nextConfiguration)
@@ -157,6 +158,7 @@ final class AppState: ObservableObject {
         if let firstAsset = nextConfiguration.assets.first(where: { $0.petID == id }) {
             nextConfiguration.selectedAssetID = firstAsset.id
         }
+        nextConfiguration.normalizeInteractionConfiguration()
         nextConfiguration.normalizeIdleMessages()
         configuration = nextConfiguration
         floatingPetViewModel.apply(configuration: nextConfiguration)
@@ -175,6 +177,8 @@ final class AppState: ObservableObject {
             let pet = PetProfile(id: petID, name: trimmed)
             config.pets.append(pet)
             config.selectedPetID = pet.id
+            config.interactionButtons.append(contentsOf: PetConfiguration.defaultInteractionButtons(for: pet.id))
+            config.interactionCycleSettings.append(PetConfiguration.defaultInteractionCycleSettings(for: pet.id))
             config.idleMessages.append(contentsOf: PetConfiguration.defaultIdleMessages(for: pet.id))
         }
     }
@@ -1152,7 +1156,7 @@ final class AppState: ObservableObject {
 
         let id = UUID().uuidString
         let sourceFileName = "\(id).\(ext)"
-        let petID = configuration.selectedPetID
+        let petID = configuration.interactionButtons.first(where: { $0.id == interactionID })?.petID ?? configuration.selectedPetID
         let targetPetFolder = DeskPetDirectories.localPetAssets.appendingPathComponent(petID, isDirectory: true)
         let sourceURLInLibrary = targetPetFolder.appendingPathComponent(sourceFileName)
 

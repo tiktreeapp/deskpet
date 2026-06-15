@@ -6,6 +6,8 @@
 import Foundation
 
 struct JSONConfigStore {
+    private static let supportedAssetExtensions = Set(["webp", "mov", "gif", "mp4", "webm"])
+
     private let decoder = JSONDecoder()
     private let encoder: JSONEncoder = {
         let encoder = JSONEncoder()
@@ -112,7 +114,7 @@ struct JSONConfigStore {
 
                 for assetURL in assetURLs {
                     let ext = assetURL.pathExtension.lowercased()
-                    guard ext == "webp" || ext == "mov" || ext == "gif" else { continue }
+                    guard Self.supportedAssetExtensions.contains(ext) else { continue }
                     
                     let fileName = assetURL.lastPathComponent
                     let relativePath = "Pets/Local/\(petName)/\(fileName)"
@@ -124,15 +126,16 @@ struct JSONConfigStore {
                             asset = oldAsset
                             asset!.petID = petID
                             asset!.relativePath = relativePath
+                            asset!.kind = Self.assetKind(forExtension: ext)
                             asset!.isBundled = false
                         } else {
                             asset = PetAsset(
-                                id: UUID().uuidString,
+                                id: Self.isUUIDLike(sourceName) ? sourceName : UUID().uuidString,
                                 petID: petID,
                                 name: sourceName,
                                 fileName: fileName,
                                 relativePath: relativePath,
-                                kind: .image,
+                                kind: Self.assetKind(forExtension: ext),
                                 isBundled: false,
                                 sourceFileName: nil,
                                 sourceRelativePath: nil
@@ -140,6 +143,7 @@ struct JSONConfigStore {
                         }
                     } else {
                         asset!.relativePath = relativePath
+                        asset!.kind = Self.assetKind(forExtension: ext)
                         asset!.isBundled = false
                         if asset!.name.isEmpty { asset!.name = sourceName }
                     }
@@ -162,7 +166,7 @@ struct JSONConfigStore {
         try fm.createDirectory(at: defaultDir, withIntermediateDirectories: true)
 
         let existingAssets = (try? fm.contentsOfDirectory(at: defaultDir, includingPropertiesForKeys: nil)) ?? []
-        if existingAssets.contains(where: { ["webp", "mov", "gif"].contains($0.pathExtension.lowercased()) }) {
+        if existingAssets.contains(where: { Self.supportedAssetExtensions.contains($0.pathExtension.lowercased()) }) {
             return
         }
 
@@ -172,7 +176,7 @@ struct JSONConfigStore {
 
         let bundledAssets = (try? fm.contentsOfDirectory(at: bundledDir, includingPropertiesForKeys: nil)) ?? []
         for assetURL in bundledAssets {
-            guard ["webp", "mov", "gif"].contains(assetURL.pathExtension.lowercased()) else {
+            guard Self.supportedAssetExtensions.contains(assetURL.pathExtension.lowercased()) else {
                 continue
             }
 
@@ -204,11 +208,22 @@ struct JSONConfigStore {
         return value.range(of: pattern, options: .regularExpression) != nil
     }
 
+    private static func assetKind(forExtension ext: String) -> PetAssetKind {
+        switch ext {
+        case "webp", "gif":
+            .animation
+        case "mp4", "mov", "webm":
+            .video
+        default:
+            .image
+        }
+    }
+
     private static func inferredPetName(from assetURLs: [URL]) -> String? {
         let stopCharacters = Set("在向吃要洗玩打走跑坐躺睡站跳转摇舔看来去飞钻扑抓滚叫喝")
         let candidates = assetURLs.compactMap { url -> String? in
             let ext = url.pathExtension.lowercased()
-            guard ["webp", "mov", "gif"].contains(ext) else { return nil }
+            guard Self.supportedAssetExtensions.contains(ext) else { return nil }
 
             var name = url.deletingPathExtension().lastPathComponent
             if name.hasPrefix("影 ") {

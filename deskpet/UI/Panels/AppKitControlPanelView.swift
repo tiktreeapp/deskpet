@@ -24,6 +24,8 @@ fileprivate func deskPetSymbolImage(
 @MainActor
 final class AppKitControlPanelView: NSView {
     private let appState: AppState
+    private let topNavigationStack = NSStackView()
+    private let navigationDivider = NSBox()
     private let tabView = NSTabView()
     private var cancellables = Set<AnyCancellable>()
     private let petSizeValueLabel = NSTextField(labelWithString: "")
@@ -37,7 +39,9 @@ final class AppKitControlPanelView: NSView {
     private var isRebuildingTabs = false
     private var hasPendingRebuildRequest = false
     private var loadedTabIDs = Set<String>()
+    private var navigationButtons: [String: ControlPanelTabButton] = [:]
     private var pendingInteractionScrollID: String?
+    private var selectedInteractionPetID: String?
     private var selectedIdlePetID: String?
 
     init(appState: AppState) {
@@ -55,13 +59,34 @@ final class AppKitControlPanelView: NSView {
     private func setup() {
         wantsLayer = true
         layer?.backgroundColor = NSColor.windowBackgroundColor.cgColor
+        topNavigationStack.orientation = .horizontal
+        topNavigationStack.alignment = .centerY
+        topNavigationStack.distribution = .fillEqually
+        topNavigationStack.spacing = 10
+        topNavigationStack.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(topNavigationStack)
+
+        navigationDivider.boxType = .separator
+        navigationDivider.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(navigationDivider)
+
         tabView.delegate = self
+        tabView.tabViewType = .noTabsNoBorder
         tabView.translatesAutoresizingMaskIntoConstraints = false
         addSubview(tabView)
         NSLayoutConstraint.activate([
+            topNavigationStack.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 18),
+            topNavigationStack.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -18),
+            topNavigationStack.topAnchor.constraint(equalTo: topAnchor, constant: 10),
+            topNavigationStack.heightAnchor.constraint(equalToConstant: 82),
+
+            navigationDivider.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 6),
+            navigationDivider.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -6),
+            navigationDivider.topAnchor.constraint(equalTo: topNavigationStack.bottomAnchor, constant: 10),
+
             tabView.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 16),
             tabView.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -16),
-            tabView.topAnchor.constraint(equalTo: topAnchor, constant: 16),
+            tabView.topAnchor.constraint(equalTo: navigationDivider.bottomAnchor, constant: 10),
             tabView.bottomAnchor.constraint(equalTo: bottomAnchor, constant: -16)
         ])
         appState.$availableUpdate
@@ -70,6 +95,7 @@ final class AppKitControlPanelView: NSView {
                 self?.rebuildTabs()
             }
             .store(in: &cancellables)
+        rebuildNavigationButtons()
     }
 
     private func rebuildTabs() {
@@ -84,9 +110,10 @@ final class AppKitControlPanelView: NSView {
 
         addTab(id: ControlPanelSection.assets.rawValue, title: "素材管理")
         addTab(id: ControlPanelSection.interactions.rawValue, title: "交互设置")
-        addTab(id: ControlPanelSection.idle.rawValue, title: "闲置消息")
+        addTab(id: ControlPanelSection.healthGuardian.rawValue, title: "桌宠健康官")
         addTab(id: ControlPanelSection.appearance.rawValue, title: "外观设置")
         addTab(id: ControlPanelSection.settingsInfo.rawValue, title: "设置/信息")
+        rebuildNavigationButtons()
 
         if let item = tabView.tabViewItems.first(where: { $0.identifier as? String == selectedIdentifier }) {
             tabView.selectTabViewItem(item)
@@ -101,6 +128,46 @@ final class AppKitControlPanelView: NSView {
             DispatchQueue.main.async { [weak self] in
                 self?.rebuildTabs()
             }
+        }
+    }
+
+    private func tabDefinitions() -> [(id: String, title: String, symbolName: String, showsUpdateDot: Bool)] {
+        [
+            (ControlPanelSection.assets.rawValue, "素材管理", "pawprint.fill", false),
+            (ControlPanelSection.interactions.rawValue, "交互设置", "hand.tap.fill", false),
+            (ControlPanelSection.healthGuardian.rawValue, "桌宠健康官", "heart.text.square.fill", false),
+            (ControlPanelSection.appearance.rawValue, "外观设置", "eye.circle.fill", false),
+            (ControlPanelSection.settingsInfo.rawValue, "设置/信息", "gear.badge", appState.availableUpdate != nil)
+        ]
+    }
+
+    private func rebuildNavigationButtons() {
+        topNavigationStack.arrangedSubviews.forEach {
+            topNavigationStack.removeArrangedSubview($0)
+            $0.removeFromSuperview()
+        }
+        navigationButtons.removeAll()
+
+        for definition in tabDefinitions() {
+            let button = ControlPanelTabButton(
+                title: definition.title,
+                symbolName: definition.symbolName,
+                identifierValue: definition.id
+            )
+            button.target = self
+            button.action = #selector(selectTopNavigationTab(_:))
+            button.setShowsUpdateDot(definition.showsUpdateDot)
+            navigationButtons[definition.id] = button
+            topNavigationStack.addArrangedSubview(button)
+        }
+        updateNavigationSelection()
+    }
+
+    private func updateNavigationSelection() {
+        let selectedID = tabView.selectedTabViewItem?.identifier as? String
+        for definition in tabDefinitions() {
+            navigationButtons[definition.id]?.setSelected(definition.id == selectedID)
+            navigationButtons[definition.id]?.setShowsUpdateDot(definition.showsUpdateDot)
         }
     }
 
@@ -133,6 +200,7 @@ final class AppKitControlPanelView: NSView {
         }
         tabView.selectTabViewItem(item)
         loadTab(item, force: true)
+        updateNavigationSelection()
     }
 
     private func loadSelectedTab(force: Bool = false) {
@@ -159,14 +227,23 @@ final class AppKitControlPanelView: NSView {
         loadedTabIDs.insert(id)
     }
 
+    @objc private func selectTopNavigationTab(_ sender: ControlPanelTabButton) {
+        guard let item = tabView.tabViewItems.first(where: { $0.identifier as? String == sender.identifierValue }) else {
+            return
+        }
+        tabView.selectTabViewItem(item)
+        loadTab(item, force: true)
+        updateNavigationSelection()
+    }
+
     private func view(forTabID id: String) -> NSView {
         switch id {
         case ControlPanelSection.assets.rawValue:
             return assetView()
         case ControlPanelSection.interactions.rawValue:
             return interactionsView()
-        case ControlPanelSection.idle.rawValue:
-            return idleMessagesView()
+        case ControlPanelSection.healthGuardian.rawValue:
+            return healthGuardianView()
         case ControlPanelSection.appearance.rawValue:
             return appearanceView()
         case ControlPanelSection.settingsInfo.rawValue:
@@ -334,18 +411,76 @@ final class AppKitControlPanelView: NSView {
         root.alignment = .width
         root.spacing = 8
         root.edgeInsets = NSEdgeInsets(top: 14, left: 14, bottom: 14, right: 14)
-        root.addArrangedSubview(header(title: "交互设置", buttonTitle: "新增按钮", action: #selector(addInteraction)))
+
+        let headerRow = NSStackView()
+        headerRow.orientation = .horizontal
+        headerRow.alignment = .centerY
+        headerRow.spacing = 8
+        headerRow.addArrangedSubview(label("交互设置", font: .systemFont(ofSize: 18, weight: .semibold)))
+        headerRow.addArrangedSubview(spacer())
+        headerRow.addArrangedSubview(NSButton(title: "新增按钮", target: self, action: #selector(addInteraction)))
+        root.addArrangedSubview(headerRow)
+
+        let activeInteractionPetID = selectedInteractionPetID ?? appState.configuration.selectedPetID
+        let petsRow = NSStackView()
+        petsRow.orientation = .horizontal
+        petsRow.alignment = .centerY
+        petsRow.spacing = 8
+        petsRow.addArrangedSubview(label("宠物分组", font: .systemFont(ofSize: 14, weight: .semibold)))
+        for pet in appState.configuration.pets {
+            let button = IdentifiedButton(
+                title: activeInteractionPetID == pet.id ? "已选·\(pet.name)" : pet.name,
+                identifierValue: pet.id,
+                target: self,
+                action: #selector(selectInteractionPet(_:))
+            )
+            petsRow.addArrangedSubview(button)
+        }
+        petsRow.addArrangedSubview(spacer())
+        root.addArrangedSubview(petsRow)
+
+        let cycleSettings = appState.configuration.interactionCycleSettings(for: activeInteractionPetID)
+        let cycleRow = NSStackView()
+        cycleRow.orientation = .horizontal
+        cycleRow.alignment = .centerY
+        cycleRow.spacing = 12
+
+        let cycleToggle = NSButton(checkboxWithTitle: "交互按钮自动轮播", target: self, action: #selector(toggleInteractionAutoCycle(_:)))
+        cycleToggle.state = cycleSettings.autoCycleEnabled ? .on : .off
+        cycleToggle.identifier = NSUserInterfaceItemIdentifier(activeInteractionPetID)
+        cycleRow.addArrangedSubview(cycleToggle)
+
+        let intervalPopup = IdentifiedPopUpButton(identifierValue: activeInteractionPetID, popupType: .cycleInterval)
+        for option in interactionCycleIntervalOptions() {
+            intervalPopup.addItem(withTitle: option.title)
+            intervalPopup.lastItem?.representedObject = option.seconds
+        }
+        if let item = intervalPopup.itemArray.first(where: { ($0.representedObject as? Double) == cycleSettings.autoCycleInterval }) {
+            intervalPopup.select(item)
+        } else {
+            intervalPopup.selectItem(at: 1)
+        }
+        intervalPopup.target = self
+        intervalPopup.action = #selector(updateInteractionPopup(_:))
+        intervalPopup.isEnabled = cycleSettings.autoCycleEnabled
+        intervalPopup.widthAnchor.constraint(equalToConstant: 140).isActive = true
+
+        cycleRow.addArrangedSubview(label("轮播间隔"))
+        cycleRow.addArrangedSubview(intervalPopup)
+        cycleRow.addArrangedSubview(spacer())
+        root.addArrangedSubview(cycleRow)
 
         let formList = verticalContainer()
         formList.edgeInsets = NSEdgeInsets(top: 0, left: 0, bottom: 0, right: 0)
+        let visibleButtons = appState.configuration.interactionButtons(for: activeInteractionPetID)
 
-        if appState.configuration.interactionButtons.isEmpty {
+        if visibleButtons.isEmpty {
             let empty = label("暂无交互动作，请点击右上角“新增按钮”创建。")
             empty.alignment = .left
             formList.addArrangedSubview(empty)
         }
 
-        for button in appState.configuration.interactionButtons {
+        for button in visibleButtons {
             let box = NSBox()
             box.title = ""
             box.identifier = NSUserInterfaceItemIdentifier(button.id)
@@ -413,18 +548,13 @@ final class AppKitControlPanelView: NSView {
             let noSwitchItem = NSMenuItem(title: "不切换素材", action: nil, keyEquivalent: "")
             noSwitchItem.representedObject = ""
             actionPopup.menu?.addItem(noSwitchItem)
-            let petNamesByID = Dictionary(uniqueKeysWithValues: appState.configuration.pets.map { ($0.id, $0.name) })
-            let actionAssets = appState.configuration.assets.sorted { lhs, rhs in
-                let lhsPetName = petNamesByID[lhs.petID] ?? lhs.petID
-                let rhsPetName = petNamesByID[rhs.petID] ?? rhs.petID
-                if lhsPetName != rhsPetName {
-                    return lhsPetName.localizedStandardCompare(rhsPetName) == .orderedAscending
+            let actionAssets = appState.configuration.assets
+                .filter { $0.petID == button.petID }
+                .sorted { lhs, rhs in
+                    lhs.name.localizedStandardCompare(rhs.name) == .orderedAscending
                 }
-                return lhs.name.localizedStandardCompare(rhs.name) == .orderedAscending
-            }
             for asset in actionAssets {
-                let petName = petNamesByID[asset.petID] ?? asset.petID
-                let item = NSMenuItem(title: "\(petName) · \(asset.name)", action: nil, keyEquivalent: "")
+                let item = NSMenuItem(title: asset.name, action: nil, keyEquivalent: "")
                 item.representedObject = asset.id
                 actionPopup.menu?.addItem(item)
             }
@@ -514,7 +644,144 @@ final class AppKitControlPanelView: NSView {
         root.alignment = .width
         root.spacing = 8
         root.edgeInsets = NSEdgeInsets(top: 14, left: 14, bottom: 14, right: 14)
-        root.addArrangedSubview(header(title: "闲置消息", buttonTitle: "新增消息", action: #selector(addIdleMessage)))
+        root.addArrangedSubview(idleMessagesSection())
+        return root
+    }
+
+    private func appearanceView() -> NSView {
+        let view = verticalContainer()
+        petSizeValueLabel.stringValue = "宠物尺寸：\(Int(appState.configuration.appearance.petSize)) px"
+        view.addArrangedSubview(petSizeValueLabel)
+
+        let sizeSlider = NSSlider(value: appState.configuration.appearance.petSize, minValue: 240, maxValue: 1200, target: self, action: #selector(updatePetSize(_:)))
+        sizeSlider.isContinuous = true
+        view.addArrangedSubview(sizeSlider)
+
+        messageDurationValueLabel.stringValue = "气泡显示时长：\(String(format: "%.1f", appState.configuration.appearance.messageDisplayDuration)) 秒"
+        view.addArrangedSubview(messageDurationValueLabel)
+        let durationSlider = NSSlider(value: appState.configuration.appearance.messageDisplayDuration, minValue: 1, maxValue: 12, target: self, action: #selector(updateMessageDuration(_:)))
+        durationSlider.isContinuous = true
+        view.addArrangedSubview(durationSlider)
+
+        let extraSpacing = NSView()
+        extraSpacing.translatesAutoresizingMaskIntoConstraints = false
+        extraSpacing.heightAnchor.constraint(equalToConstant: 12).isActive = true
+        view.addArrangedSubview(extraSpacing)
+
+        let divider = NSBox()
+        divider.boxType = .separator
+        view.addArrangedSubview(divider)
+        view.addArrangedSubview(idleMessagesSection())
+
+        return view
+    }
+
+    private func healthGuardianView() -> NSView {
+        let root = NSStackView()
+        root.orientation = .vertical
+        root.alignment = .width
+        root.spacing = 8
+        root.edgeInsets = NSEdgeInsets(top: 14, left: 14, bottom: 14, right: 14)
+
+        let headerRow = NSStackView()
+        headerRow.orientation = .horizontal
+        headerRow.alignment = .centerY
+        headerRow.spacing = 8
+        headerRow.addArrangedSubview(label("桌宠健康官", font: .systemFont(ofSize: 18, weight: .semibold)))
+        headerRow.addArrangedSubview(spacer())
+        root.addArrangedSubview(headerRow)
+        let content = healthGuardianSection()
+        root.addArrangedSubview(content)
+        content.translatesAutoresizingMaskIntoConstraints = false
+        content.leadingAnchor.constraint(equalTo: headerRow.leadingAnchor).isActive = true
+        content.trailingAnchor.constraint(equalTo: headerRow.trailingAnchor).isActive = true
+        root.addArrangedSubview(spacer())
+        return root
+    }
+
+    private func healthGuardianSection() -> NSStackView {
+        let settings = appState.configuration.appearance.healthGuardian
+        let section = verticalContainer()
+        section.edgeInsets = NSEdgeInsets(top: 0, left: 0, bottom: 0, right: 0)
+        section.spacing = 14
+
+        let toggle = NSButton(checkboxWithTitle: "打开后桌面动画自动消失", target: self, action: #selector(toggleHealthGuardian(_:)))
+        toggle.state = settings.isEnabled ? .on : .off
+        toggle.setContentHuggingPriority(.required, for: .horizontal)
+        section.addArrangedSubview(formRow(title: "是否打开", content: toggle, addsTrailingSpacer: true))
+
+        let appearanceDelayPopup = NSPopUpButton()
+        for option in healthGuardianAppearanceDelayOptions() {
+            appearanceDelayPopup.addItem(withTitle: option.title)
+            appearanceDelayPopup.lastItem?.representedObject = option.seconds
+        }
+        if let item = appearanceDelayPopup.itemArray.first(where: { ($0.representedObject as? Double) == settings.appearanceDelay }) {
+            appearanceDelayPopup.select(item)
+        }
+        appearanceDelayPopup.target = self
+        appearanceDelayPopup.action = #selector(updateHealthGuardianAppearanceDelay(_:))
+        appearanceDelayPopup.translatesAutoresizingMaskIntoConstraints = false
+        appearanceDelayPopup.widthAnchor.constraint(equalToConstant: 140).isActive = true
+        appearanceDelayPopup.setContentHuggingPriority(.required, for: .horizontal)
+        appearanceDelayPopup.setContentCompressionResistancePriority(.required, for: .horizontal)
+        section.addArrangedSubview(formRow(title: "桌宠出现倒计时", content: appearanceDelayPopup, addsTrailingSpacer: true))
+
+        let forcedRestPopup = NSPopUpButton()
+        for option in healthGuardianForcedRestOptions() {
+            forcedRestPopup.addItem(withTitle: option.title)
+            forcedRestPopup.lastItem?.representedObject = option.seconds
+        }
+        if let item = forcedRestPopup.itemArray.first(where: { ($0.representedObject as? Double) == settings.forcedRestDuration }) {
+            forcedRestPopup.select(item)
+        }
+        forcedRestPopup.target = self
+        forcedRestPopup.action = #selector(updateHealthGuardianForcedRestDuration(_:))
+        forcedRestPopup.translatesAutoresizingMaskIntoConstraints = false
+        forcedRestPopup.widthAnchor.constraint(equalToConstant: 140).isActive = true
+        forcedRestPopup.setContentHuggingPriority(.required, for: .horizontal)
+        forcedRestPopup.setContentCompressionResistancePriority(.required, for: .horizontal)
+        section.addArrangedSubview(formRow(title: "强制休息时间", content: forcedRestPopup, addsTrailingSpacer: true))
+
+        let restReminderField = NSTextField(string: settings.restReminders.joined(separator: " / "))
+        restReminderField.applyDeskPetRoundedInputAppearance()
+        restReminderField.heightAnchor.constraint(equalToConstant: 26).isActive = true
+        restReminderField.target = self
+        restReminderField.action = #selector(updateHealthGuardianRestReminders(_:))
+        restReminderField.alignment = .left
+        restReminderField.cell?.sendsActionOnEndEditing = true
+        section.addArrangedSubview(formRow(title: "休息提醒", content: restReminderField, hint: "用 / 分割"))
+
+        let hint = wrappingLabel("提醒：倒计时结束，桌宠重新出现，并显示健康提醒和倒计时", font: .systemFont(ofSize: 12))
+        hint.textColor = .secondaryLabelColor
+        hint.alignment = .left
+        section.addArrangedSubview(hint)
+        return section
+    }
+
+    private func settingGroup(title: String, content: NSView) -> NSView {
+        let group = NSStackView()
+        group.orientation = .vertical
+        group.alignment = .leading
+        group.spacing = 6
+
+        let titleLabel = label(title, font: .systemFont(ofSize: 13, weight: .semibold))
+        titleLabel.alignment = .left
+        group.addArrangedSubview(titleLabel)
+
+        content.translatesAutoresizingMaskIntoConstraints = false
+        content.setContentHuggingPriority(.defaultLow, for: .horizontal)
+        content.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        group.addArrangedSubview(content)
+        return group
+    }
+
+    private func idleMessagesSection() -> NSView {
+        let section = NSStackView()
+        section.orientation = .vertical
+        section.alignment = .width
+        section.spacing = 8
+
+        section.addArrangedSubview(header(title: "闲置消息", buttonTitle: "新增消息", action: #selector(addIdleMessage)))
 
         let petsRow = NSStackView()
         petsRow.orientation = .horizontal
@@ -532,7 +799,7 @@ final class AppKitControlPanelView: NSView {
             petsRow.addArrangedSubview(button)
         }
         petsRow.addArrangedSubview(spacer())
-        root.addArrangedSubview(petsRow)
+        section.addArrangedSubview(petsRow)
 
         let list = verticalContainer()
         list.edgeInsets = NSEdgeInsets(top: 0, left: 0, bottom: 0, right: 0)
@@ -558,26 +825,8 @@ final class AppKitControlPanelView: NSView {
             list.addArrangedSubview(row)
         }
 
-        root.addArrangedSubview(scroll(list, drawsBackground: false))
-        return root
-    }
-
-    private func appearanceView() -> NSView {
-        let view = verticalContainer()
-        petSizeValueLabel.stringValue = "宠物尺寸：\(Int(appState.configuration.appearance.petSize)) px"
-        view.addArrangedSubview(petSizeValueLabel)
-
-        let sizeSlider = NSSlider(value: appState.configuration.appearance.petSize, minValue: 240, maxValue: 1200, target: self, action: #selector(updatePetSize(_:)))
-        sizeSlider.isContinuous = true
-        view.addArrangedSubview(sizeSlider)
-
-        messageDurationValueLabel.stringValue = "气泡显示时长：\(String(format: "%.1f", appState.configuration.appearance.messageDisplayDuration)) 秒"
-        view.addArrangedSubview(messageDurationValueLabel)
-        let durationSlider = NSSlider(value: appState.configuration.appearance.messageDisplayDuration, minValue: 1, maxValue: 12, target: self, action: #selector(updateMessageDuration(_:)))
-        durationSlider.isContinuous = true
-        view.addArrangedSubview(durationSlider)
-
-        return view
+        section.addArrangedSubview(scroll(list, drawsBackground: false))
+        return section
     }
 
     private func header(title: String, buttonTitle: String, action: Selector) -> NSView {
@@ -594,11 +843,13 @@ final class AppKitControlPanelView: NSView {
         title: String,
         content: NSView,
         hint: String? = nil,
-        titleFont: NSFont = .systemFont(ofSize: 13)
+        titleFont: NSFont = .systemFont(ofSize: 13),
+        addsTrailingSpacer: Bool = false
     ) -> NSView {
         let row = NSStackView()
         row.orientation = .horizontal
         row.alignment = .centerY
+        row.distribution = .fill
         row.spacing = 10
 
         let titleLabel = label(hint == nil ? title : "\(title)（\(hint!)）")
@@ -613,6 +864,9 @@ final class AppKitControlPanelView: NSView {
 
         row.addArrangedSubview(titleLabel)
         row.addArrangedSubview(content)
+        if addsTrailingSpacer {
+            row.addArrangedSubview(spacer())
+        }
         return row
     }
 
@@ -623,6 +877,46 @@ final class AppKitControlPanelView: NSView {
             return name
         }
         return emoji.isEmpty ? name : "\(emoji) \(name)"
+    }
+
+    private func interactionCycleIntervalOptions() -> [(title: String, seconds: Double)] {
+        [
+            ("15秒", 15),
+            ("30秒", 30),
+            ("60秒", 60),
+            ("2分钟", 120),
+            ("3分钟", 180),
+            ("5分钟", 300),
+            ("10分钟", 600),
+            ("15分钟", 900),
+            ("30分钟", 1800)
+        ]
+    }
+
+    private func healthGuardianAppearanceDelayOptions() -> [(title: String, seconds: Double)] {
+        [
+            ("5分钟", 5 * 60),
+            ("10分钟", 10 * 60),
+            ("15分钟", 15 * 60),
+            ("30分钟", 30 * 60),
+            ("60分钟", 60 * 60),
+            ("90分钟", 90 * 60),
+            ("120分钟", 120 * 60),
+            ("150分钟", 150 * 60),
+            ("180分钟", 180 * 60)
+        ]
+    }
+
+    private func healthGuardianForcedRestOptions() -> [(title: String, seconds: Double)] {
+        [
+            ("1分钟", 60),
+            ("2分钟", 120),
+            ("3分钟", 180),
+            ("5分钟", 300),
+            ("10分钟", 600),
+            ("15分钟", 900),
+            ("30分钟", 1800)
+        ]
     }
 
     private func assetUploadHelpView() -> NSView {
@@ -1167,6 +1461,11 @@ final class AppKitControlPanelView: NSView {
         refreshContent()
     }
 
+    @objc private func selectInteractionPet(_ sender: IdentifiedButton) {
+        selectedInteractionPetID = sender.identifierValue
+        refreshContent()
+    }
+
     private func selectPetForUpload() -> PetProfile? {
         guard !appState.configuration.pets.isEmpty else {
             return nil
@@ -1366,12 +1665,31 @@ final class AppKitControlPanelView: NSView {
         alert.addButton(withTitle: "创建")
         alert.addButton(withTitle: "取消")
 
+        let accessory = NSStackView()
+        accessory.orientation = .vertical
+        accessory.alignment = .width
+        accessory.spacing = 8
+        accessory.frame = NSRect(x: 0, y: 0, width: 260, height: 64)
+
         let nameField = NSTextField(frame: NSRect(x: 0, y: 0, width: 260, height: 24))
         nameField.applyDeskPetEditableAppearance()
         nameField.placeholderString = "例如：摸摸"
-        alert.accessoryView = nameField
+        accessory.addArrangedSubview(nameField)
 
-        guard alert.runModal() == .alertFirstButtonReturn else {
+        let petPopup = NSPopUpButton(frame: NSRect(x: 0, y: 0, width: 260, height: 26), pullsDown: false)
+        for pet in appState.configuration.pets {
+            petPopup.addItem(withTitle: pet.name)
+            petPopup.lastItem?.representedObject = pet.id
+        }
+        let defaultPetID = selectedInteractionPetID ?? appState.configuration.selectedPetID
+        if let index = appState.configuration.pets.firstIndex(where: { $0.id == defaultPetID }) {
+            petPopup.selectItem(at: index)
+        }
+        accessory.addArrangedSubview(petPopup)
+        alert.accessoryView = accessory
+
+        guard alert.runModal() == .alertFirstButtonReturn,
+              let petID = petPopup.selectedItem?.representedObject as? String else {
             return
         }
 
@@ -1382,6 +1700,7 @@ final class AppKitControlPanelView: NSView {
         appState.updateConfiguration { config in
             let next = InteractionButtonConfig(
                 id: newInteractionID,
+                petID: petID,
                 emoji: "",
                 name: finalName,
                 responses: ["喵"],
@@ -1395,6 +1714,7 @@ final class AppKitControlPanelView: NSView {
             )
             config.interactionButtons.append(next)
         }
+        selectedInteractionPetID = petID
         pendingInteractionScrollID = newInteractionID
         rebuildTabs()
     }
@@ -1452,15 +1772,17 @@ final class AppKitControlPanelView: NSView {
     @objc private func updateInteractionPopup(_ sender: IdentifiedPopUpButton) {
         window?.makeFirstResponder(nil)
         appState.updateConfiguration { config in
-            guard let index = config.interactionButtons.firstIndex(where: { $0.id == sender.identifierValue }) else {
-                return
-            }
-
             switch sender.popupType {
             case .mode:
+                guard let index = config.interactionButtons.firstIndex(where: { $0.id == sender.identifierValue }) else {
+                    return
+                }
                 let selectedIndex = max(0, sender.indexOfSelectedItem)
                 config.interactionButtons[index].mode = InteractionMode.allCases[selectedIndex]
             case .actionAsset:
+                guard let index = config.interactionButtons.firstIndex(where: { $0.id == sender.identifierValue }) else {
+                    return
+                }
                 let selectedAssetID = sender.selectedItem?.representedObject as? String
                 if selectedAssetID == "__upload_local_asset__" {
                     return
@@ -1469,6 +1791,9 @@ final class AppKitControlPanelView: NSView {
                 config.interactionButtons[index].actionAssetID = cleanedID
                 config.interactionButtons[index].mode = cleanedID == nil ? .textOnly : .actionAsset
             case .voice:
+                guard let index = config.interactionButtons.firstIndex(where: { $0.id == sender.identifierValue }) else {
+                    return
+                }
                 let selected = sender.selectedItem?.representedObject as? String ?? ""
                 config.interactionButtons[index].voiceAfter = selected
                 if selected.isEmpty {
@@ -1476,6 +1801,12 @@ final class AppKitControlPanelView: NSView {
                 } else {
                     config.interactionButtons[index].voiceAfterDisplayName = URL(fileURLWithPath: selected).lastPathComponent
                 }
+            case .cycleInterval:
+                let seconds = sender.selectedItem?.representedObject as? Double ?? 30
+                guard let index = config.interactionCycleSettings.firstIndex(where: { $0.petID == sender.identifierValue }) else {
+                    return
+                }
+                config.interactionCycleSettings[index].autoCycleInterval = seconds
             }
         }
 
@@ -1487,6 +1818,18 @@ final class AppKitControlPanelView: NSView {
         }
         // 保存后刷新界面确保最后一个交互项也能正常显示选中状态
         requestRebuildTabs()
+    }
+
+    @objc private func toggleInteractionAutoCycle(_ sender: NSButton) {
+        let petID = sender.identifier?.rawValue ?? selectedInteractionPetID ?? appState.configuration.selectedPetID
+        let enabled = sender.state == .on
+        appState.updateConfiguration { config in
+            guard let index = config.interactionCycleSettings.firstIndex(where: { $0.petID == petID }) else {
+                return
+            }
+            config.interactionCycleSettings[index].autoCycleEnabled = enabled
+        }
+        refreshContent()
     }
 
     private func uploadInteractionActionAsset(interactionID: String) {
@@ -1561,6 +1904,48 @@ final class AppKitControlPanelView: NSView {
         appState.updateConfiguration { $0.appearance.messageDisplayDuration = sender.doubleValue }
     }
 
+    @objc private func updateHealthGuardianTitle(_ sender: NSTextField) {
+        let trimmed = sender.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
+        appState.updateConfiguration {
+            $0.appearance.healthGuardian.title = trimmed.isEmpty ? "桌宠健康官" : trimmed
+        }
+        refreshContent()
+    }
+
+    @objc private func toggleHealthGuardian(_ sender: NSButton) {
+        let isEnabled = sender.state == .on
+        appState.updateConfiguration {
+            $0.appearance.healthGuardian.isEnabled = isEnabled
+        }
+        refreshContent()
+    }
+
+    @objc private func updateHealthGuardianAppearanceDelay(_ sender: NSPopUpButton) {
+        let seconds = sender.selectedItem?.representedObject as? Double ?? (30 * 60)
+        appState.updateConfiguration {
+            $0.appearance.healthGuardian.appearanceDelay = seconds
+        }
+    }
+
+    @objc private func updateHealthGuardianForcedRestDuration(_ sender: NSPopUpButton) {
+        let seconds = sender.selectedItem?.representedObject as? Double ?? (3 * 60)
+        appState.updateConfiguration {
+            $0.appearance.healthGuardian.forcedRestDuration = seconds
+        }
+    }
+
+    @objc private func updateHealthGuardianRestReminders(_ sender: NSTextField) {
+        let values = sender.stringValue
+            .split(separator: "/")
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+        appState.updateConfiguration {
+            $0.appearance.healthGuardian.restReminders = values.isEmpty
+                ? AppearanceSettings.HealthGuardianSettings.defaultRestReminders
+                : values
+        }
+    }
+
 }
 
 extension AppKitControlPanelView: NSTabViewDelegate {
@@ -1570,12 +1955,106 @@ extension AppKitControlPanelView: NSTabViewDelegate {
 
     func tabView(_ tabView: NSTabView, didSelect tabViewItem: NSTabViewItem?) {
         loadTab(tabViewItem, force: true)
+        updateNavigationSelection()
     }
 }
 
 private final class FlippedDocumentView: NSView {
     override var isFlipped: Bool {
         true
+    }
+}
+
+final class ControlPanelTabButton: NSButton {
+    let identifierValue: String
+    private let dotView = NSView()
+    private let contentStack = NSStackView()
+    private let iconView = NSImageView()
+    private let titleLabel = NSTextField(labelWithString: "")
+
+    init(title: String, symbolName: String, identifierValue: String) {
+        self.identifierValue = identifierValue
+        super.init(frame: .zero)
+        self.title = title
+        isBordered = false
+        bezelStyle = .regularSquare
+        alignment = .center
+        wantsLayer = true
+        layer?.cornerRadius = 14
+        layer?.masksToBounds = false
+        image = nil
+        attributedTitle = NSAttributedString(string: "")
+
+        contentStack.orientation = .vertical
+        contentStack.alignment = .centerX
+        contentStack.distribution = .gravityAreas
+        contentStack.spacing = 6
+        contentStack.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(contentStack)
+
+        let config = NSImage.SymbolConfiguration(pointSize: 19, weight: .medium)
+        iconView.image = NSImage(systemSymbolName: symbolName, accessibilityDescription: title)?
+            .withSymbolConfiguration(config)
+        iconView.imageScaling = .scaleProportionallyUpOrDown
+        iconView.translatesAutoresizingMaskIntoConstraints = false
+        contentStack.addArrangedSubview(iconView)
+
+        titleLabel.stringValue = title
+        titleLabel.font = .systemFont(ofSize: 13, weight: .semibold)
+        titleLabel.alignment = .center
+        titleLabel.lineBreakMode = .byTruncatingTail
+        titleLabel.maximumNumberOfLines = 1
+        titleLabel.translatesAutoresizingMaskIntoConstraints = false
+        contentStack.addArrangedSubview(titleLabel)
+
+        dotView.wantsLayer = true
+        dotView.layer?.backgroundColor = NSColor.systemRed.cgColor
+        dotView.layer?.cornerRadius = 4
+        dotView.translatesAutoresizingMaskIntoConstraints = false
+        dotView.isHidden = true
+        addSubview(dotView)
+        NSLayoutConstraint.activate([
+            contentStack.centerXAnchor.constraint(equalTo: centerXAnchor),
+            contentStack.centerYAnchor.constraint(equalTo: centerYAnchor),
+            contentStack.leadingAnchor.constraint(greaterThanOrEqualTo: leadingAnchor, constant: 8),
+            contentStack.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -8),
+
+            iconView.widthAnchor.constraint(equalToConstant: 19),
+            iconView.heightAnchor.constraint(equalToConstant: 19),
+
+            dotView.widthAnchor.constraint(equalToConstant: 8),
+            dotView.heightAnchor.constraint(equalToConstant: 8),
+            dotView.topAnchor.constraint(equalTo: topAnchor, constant: 8),
+            dotView.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -12)
+        ])
+
+        setSelected(false)
+    }
+
+    override var intrinsicContentSize: NSSize {
+        NSSize(width: 118, height: 64)
+    }
+
+    func setSelected(_ selected: Bool) {
+        let textColor = selected ? NSColor.white : NSColor.secondaryLabelColor
+        layer?.backgroundColor = selected
+            ? NSColor.systemBlue.cgColor
+            : NSColor.clear.cgColor
+        layer?.shadowColor = selected ? NSColor.systemBlue.withAlphaComponent(0.22).cgColor : NSColor.clear.cgColor
+        layer?.shadowOpacity = selected ? 1 : 0
+        layer?.shadowOffset = NSSize(width: 0, height: -2)
+        layer?.shadowRadius = 10
+        iconView.contentTintColor = textColor
+        titleLabel.textColor = textColor
+    }
+
+    func setShowsUpdateDot(_ shows: Bool) {
+        dotView.isHidden = !shows
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
     }
 }
 
@@ -1900,6 +2379,7 @@ enum InteractionPopupType {
     case mode
     case actionAsset
     case voice
+    case cycleInterval
 }
 
 final class IdentifiedPopUpButton: NSPopUpButton {

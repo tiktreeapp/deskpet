@@ -8,6 +8,7 @@ import AppKit
 final class AppDelegate: NSObject, NSApplicationDelegate {
     private var appState: AppState?
     private var floatingPetWindowController: FloatingPetWindowController?
+    private var restBlockWindowController: RestBlockWindowController?
 
     @MainActor
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -25,6 +26,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         )
         floatingPetWindowController = windowController
+        restBlockWindowController = RestBlockWindowController(viewModel: appState.floatingPetViewModel)
         windowController.showWindow(nil)
     }
 
@@ -54,8 +56,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         showControlPanelSection(.interactions)
     }
 
+    @objc private func showHealthGuardianSectionFromMenu(_ sender: Any?) {
+        showControlPanelSection(.healthGuardian)
+    }
+
     @objc private func showIdleSectionFromMenu(_ sender: Any?) {
-        showControlPanelSection(.idle)
+        showControlPanelSection(.appearance)
     }
 
     @objc private func showAppearanceSectionFromMenu(_ sender: Any?) {
@@ -140,8 +146,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             keyEquivalent: "2"
         ).target = self
         fileMenu.addItem(
-            withTitle: "闲置消息",
-            action: #selector(showIdleSectionFromMenu(_:)),
+            withTitle: "桌宠健康官",
+            action: #selector(showHealthGuardianSectionFromMenu(_:)),
             keyEquivalent: "3"
         ).target = self
         fileMenu.addItem(
