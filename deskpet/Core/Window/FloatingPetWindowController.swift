@@ -59,19 +59,29 @@ final class FloatingPetWindowController: NSWindowController {
         panel.setFrameOrigin(origin)
     }
 
+    private var isShowingHealthGuardianSession: Bool {
+        viewModel.guardianReminderText != nil || viewModel.guardianCountdownText != nil
+    }
+
     private func bindWindowSize(_ panel: NSPanel) {
         viewModel.$configuration
-            .sink { [weak panel] configuration in
-                guard let panel else { return }
-                let size = Self.windowSize(for: CGFloat(configuration.appearance.petSize))
-                var frame = panel.frame
-                frame.origin.y += frame.height - size.height
-                frame.size = size
-                panel.setFrame(frame, display: true)
-                panel.contentView?.frame = NSRect(origin: .zero, size: size)
-                panel.contentView?.needsLayout = true
-                panel.contentView?.layoutSubtreeIfNeeded()
-                panel.displayIfNeeded()
+            .sink { [weak self, weak panel] _ in
+                guard let self, let panel else { return }
+                self.resize(panel)
+            }
+            .store(in: &cancellables)
+
+        viewModel.$guardianReminderText
+            .sink { [weak self, weak panel] _ in
+                guard let self, let panel else { return }
+                self.resize(panel)
+            }
+            .store(in: &cancellables)
+
+        viewModel.$guardianCountdownText
+            .sink { [weak self, weak panel] _ in
+                guard let self, let panel else { return }
+                self.resize(panel)
             }
             .store(in: &cancellables)
 
@@ -88,7 +98,35 @@ final class FloatingPetWindowController: NSWindowController {
             .store(in: &cancellables)
     }
 
-    private static func windowSize(for petSize: CGFloat) -> NSSize {
-        NSSize(width: petSize + 170, height: petSize + 190)
+    private func resize(_ panel: NSPanel) {
+        let size = Self.windowSize(
+            for: viewModel.petSize,
+            reservesHealthGuardianMessageWidth: isShowingHealthGuardianSession
+        )
+        var frame = panel.frame
+        frame.size = size
+        if let screen = panel.screen ?? NSScreen.main {
+            let visibleFrame = screen.visibleFrame
+            if isShowingHealthGuardianSession {
+                frame.origin.y = visibleFrame.minY
+            } else if panel.frame.size != size {
+                frame.origin.y += panel.frame.height - size.height
+            }
+            frame.origin.x = min(frame.origin.x, visibleFrame.maxX - size.width - 12)
+            frame.origin.x = max(frame.origin.x, visibleFrame.minX + 12)
+        } else if panel.frame.size != size {
+            frame.origin.y += panel.frame.height - size.height
+        }
+        panel.setFrame(frame, display: true)
+        panel.contentView?.frame = NSRect(origin: .zero, size: size)
+        panel.contentView?.needsLayout = true
+        panel.contentView?.layoutSubtreeIfNeeded()
+        panel.displayIfNeeded()
+    }
+
+    private static func windowSize(for petSize: CGFloat, reservesHealthGuardianMessageWidth: Bool = false) -> NSSize {
+        let baseWidth = petSize + 170
+        let width = reservesHealthGuardianMessageWidth ? max(baseWidth, petSize + 280) : baseWidth
+        return NSSize(width: width, height: petSize + 190)
     }
 }

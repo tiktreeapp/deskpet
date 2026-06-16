@@ -72,17 +72,11 @@ struct DirectDMGRedeemCodeValidator {
     }
 
     private func loadCodeList() -> CodeList? {
-        let candidates = [
-            Bundle.main.resourceURL?
-                .appendingPathComponent("Resources", isDirectory: true)
-                .appendingPathComponent("RedeemCodes", isDirectory: true)
-                .appendingPathComponent("dmg_mvp_20260605_hashes.json"),
-            Bundle.main.resourceURL?
-                .appendingPathComponent("RedeemCodes", isDirectory: true)
-                .appendingPathComponent("dmg_mvp_20260605_hashes.json")
-        ].compactMap { $0 }
-
-        guard let url = candidates.first(where: { FileManager.default.fileExists(atPath: $0.path) }),
+        guard let url = Bundle.main.url(
+            forResource: "dmg_mvp_20260605_hashes",
+            withExtension: "json",
+            subdirectory: "RedeemCodes"
+        ),
               let data = try? Data(contentsOf: url) else {
             return nil
         }

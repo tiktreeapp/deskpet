@@ -238,6 +238,7 @@ struct AppearanceSettings: Codable, Equatable {
         var title: String
         var isEnabled: Bool
         var appearanceDelay: Double
+        var petSize: Double
         var forcedRestDuration: Double
         var restReminders: [String]
 
@@ -245,6 +246,7 @@ struct AppearanceSettings: Codable, Equatable {
             title: "桌宠健康官",
             isEnabled: false,
             appearanceDelay: 30 * 60,
+            petSize: 800,
             forcedRestDuration: 3 * 60,
             restReminders: defaultRestReminders
         )
@@ -262,6 +264,7 @@ struct AppearanceSettings: Codable, Equatable {
             case title
             case isEnabled
             case appearanceDelay
+            case petSize
             case forcedRestDuration
             case restReminders
         }
@@ -270,12 +273,14 @@ struct AppearanceSettings: Codable, Equatable {
             title: String,
             isEnabled: Bool,
             appearanceDelay: Double,
+            petSize: Double,
             forcedRestDuration: Double,
             restReminders: [String]
         ) {
             self.title = title
             self.isEnabled = isEnabled
             self.appearanceDelay = appearanceDelay
+            self.petSize = petSize
             self.forcedRestDuration = forcedRestDuration
             self.restReminders = restReminders
         }
@@ -285,6 +290,7 @@ struct AppearanceSettings: Codable, Equatable {
             title = try container.decodeIfPresent(String.self, forKey: .title) ?? "桌宠健康官"
             isEnabled = try container.decodeIfPresent(Bool.self, forKey: .isEnabled) ?? false
             appearanceDelay = try container.decodeIfPresent(Double.self, forKey: .appearanceDelay) ?? 30 * 60
+            petSize = try container.decodeIfPresent(Double.self, forKey: .petSize) ?? 800
             forcedRestDuration = try container.decodeIfPresent(Double.self, forKey: .forcedRestDuration) ?? 3 * 60
             restReminders = try container.decodeIfPresent([String].self, forKey: .restReminders) ?? Self.defaultRestReminders
         }
@@ -483,7 +489,7 @@ struct PetConfiguration: Codable, Equatable {
                 responses: ["喵，好舒服", "再摸一下嘛", "呼噜呼噜"],
                 mode: .textOnly,
                 actionAssetID: nil,
-                actionDuration: 2,
+                actionDuration: 4,
                 promptBefore: "伸手摸摸猫猫",
                 promptAfter: "猫猫眯起了眼睛",
                 voiceAfter: "",
@@ -497,7 +503,7 @@ struct PetConfiguration: Codable, Equatable {
                 responses: ["抓到了！", "再来一次", "猫猫盯住了你"],
                 mode: .textOnly,
                 actionAssetID: nil,
-                actionDuration: 2.5,
+                actionDuration: 4,
                 promptBefore: "拿出玩具",
                 promptAfter: "猫猫跳了起来",
                 voiceAfter: "",

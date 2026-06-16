@@ -6,6 +6,7 @@
 import Combine
 import AVFoundation
 import Foundation
+import ImageIO
 
 enum PetState: String, Codable {
     case idle
@@ -30,9 +31,13 @@ final class FloatingPetViewModel: ObservableObject {
     @Published var guardianCountdownText: String?
     @Published var isShowingInteractionButtons = false
     @Published var bounceTrigger = false
+    var healthGuardianDidComplete: (() -> Void)?
 
     var petSize: CGFloat {
-        CGFloat(configuration.appearance.petSize)
+        if guardianReminderText != nil || guardianCountdownText != nil {
+            return CGFloat(configuration.appearance.healthGuardian.petSize)
+        }
+        return CGFloat(configuration.appearance.petSize)
     }
 
     private var idleTask: Task<Void, Never>?
@@ -43,6 +48,7 @@ final class FloatingPetViewModel: ObservableObject {
     private var guardianRestTask: Task<Void, Never>?
     private var voicePlayer: AVAudioPlayer?
     private var autoInteractionCursorByPetID: [String: Int] = [:]
+    private let assetResolver = PetAssetResolver()
 
     init(configuration: PetConfiguration) {
         self.configuration = configuration
@@ -115,7 +121,9 @@ final class FloatingPetViewModel: ObservableObject {
         let text = response.isEmpty ? interaction.promptAfter : response
         showBubble(text)
         bounce()
-        playVoiceIfNeeded(interaction.voiceAfter)
+        if !configuration.appearance.healthGuardian.isEnabled {
+            playVoiceIfNeeded(interaction.voiceAfter)
+        }
         state = .interacting
 
         guard let actionAsset = resolveActionAsset(for: interaction) else {
@@ -125,9 +133,10 @@ final class FloatingPetViewModel: ObservableObject {
 
         actionTask?.cancel()
         updateActiveAsset(actionAsset, restartPlayback: true)
+        let playbackDuration = interactionPlaybackDuration(for: actionAsset, fallback: interaction.actionDuration)
         actionTask = Task { [weak self] in
             do {
-                let nanoseconds = UInt64(max(0.2, interaction.actionDuration) * 1_000_000_000)
+                let nanoseconds = UInt64(playbackDuration * 1_000_000_000)
                 try await Task.sleep(nanoseconds: nanoseconds)
                 try Task.checkCancellation()
             } catch {
@@ -311,14 +320,26 @@ final class FloatingPetViewModel: ObservableObject {
 
             await MainActor.run {
                 guard let self else { return }
-                if self.isBlockingInteraction {
-                    self.isBlockingInteraction = false
-                }
-                self.guardianReminderText = nil
-                self.guardianCountdownText = nil
-                self.startHealthGuardianIfNeeded()
+                self.restoreMainPetAfterHealthGuardian()
+                self.healthGuardianDidComplete?()
             }
         }
+    }
+
+    private func restoreMainPetAfterHealthGuardian() {
+        if isBlockingInteraction {
+            isBlockingInteraction = false
+        }
+        guardianReminderText = nil
+        guardianCountdownText = nil
+        if !isPetVisible {
+            isPetVisible = true
+        }
+        updateActiveAsset(
+            configuration.assets.first { $0.id == configuration.selectedAssetID },
+            restartPlayback: true
+        )
+        state = isShowingInteractionButtons ? .hover : .idle
     }
 
     private static func formatDuration(_ totalSeconds: Int) -> String {
@@ -351,14 +372,78 @@ final class FloatingPetViewModel: ObservableObject {
         return configuration.assets.first { $0.id == assetID }
     }
 
-    private func syncActiveAsset(with configuration: PetConfiguration) {
-        if let currentAssetID = activeAsset?.id,
-           let matchingCurrentAsset = configuration.assets.first(where: { $0.id == currentAssetID }) {
-            updateActiveAsset(matchingCurrentAsset, restartPlayback: false)
-            return
+    private func interactionPlaybackDuration(for asset: PetAsset, fallback: Double) -> Double {
+        guard let url = assetResolver.url(for: asset) else {
+            return max(0.2, fallback)
         }
 
+        let cycleDuration: Double
+        switch asset.fileExtension {
+        case "webp", "gif":
+            cycleDuration = animatedImageDuration(url: url)
+        case "webm", "mp4", "mov":
+            cycleDuration = videoDuration(url: url)
+        default:
+            cycleDuration = fallback
+        }
+
+        return max(0.2, cycleDuration > 0 ? cycleDuration * 2 : fallback)
+    }
+
+    private func animatedImageDuration(url: URL) -> Double {
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil) else {
+            return 0
+        }
+
+        let frameCount = CGImageSourceGetCount(source)
+        guard frameCount > 0 else {
+            return 0
+        }
+
+        return (0..<frameCount).reduce(0) { total, index in
+            total + Self.animatedFrameDuration(source: source, index: index)
+        }
+    }
+
+    private static func animatedFrameDuration(source: CGImageSource, index: Int) -> Double {
+        guard let properties = CGImageSourceCopyPropertiesAtIndex(source, index, nil) as? [CFString: Any] else {
+            return 0.1
+        }
+
+        if let webP = properties[kCGImagePropertyWebPDictionary] as? [CFString: Any] {
+            if let unclamped = webP[kCGImagePropertyWebPUnclampedDelayTime] as? Double, unclamped > 0 {
+                return unclamped
+            }
+
+            if let delay = webP[kCGImagePropertyWebPDelayTime] as? Double, delay > 0 {
+                return delay
+            }
+        }
+
+        if let gif = properties[kCGImagePropertyGIFDictionary] as? [CFString: Any] {
+            if let unclamped = gif[kCGImagePropertyGIFUnclampedDelayTime] as? Double, unclamped > 0 {
+                return unclamped
+            }
+
+            if let delay = gif[kCGImagePropertyGIFDelayTime] as? Double, delay > 0 {
+                return delay
+            }
+        }
+
+        return 0.1
+    }
+
+    private func videoDuration(url: URL) -> Double {
+        let asset = AVURLAsset(url: url)
+        let seconds = CMTimeGetSeconds(asset.duration)
+        return seconds.isFinite && seconds > 0 ? seconds : 0
+    }
+
+    private func syncActiveAsset(with configuration: PetConfiguration) {
         let selectedAsset = configuration.assets.first { $0.id == configuration.selectedAssetID }
+        if activeAsset?.id == selectedAsset?.id {
+            return
+        }
         updateActiveAsset(selectedAsset, restartPlayback: false)
     }
 

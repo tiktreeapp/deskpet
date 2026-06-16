@@ -165,11 +165,6 @@ struct JSONConfigStore {
         let fm = FileManager.default
         try fm.createDirectory(at: defaultDir, withIntermediateDirectories: true)
 
-        let existingAssets = (try? fm.contentsOfDirectory(at: defaultDir, includingPropertiesForKeys: nil)) ?? []
-        if existingAssets.contains(where: { Self.supportedAssetExtensions.contains($0.pathExtension.lowercased()) }) {
-            return
-        }
-
         guard let bundledDir = bundledDefaultAssetsDirectory() else {
             return
         }
@@ -188,7 +183,7 @@ struct JSONConfigStore {
     }
 
     private func bundledDefaultAssetsDirectory() -> URL? {
-        let candidates = [
+        let directCandidates = [
             Bundle.main.resourceURL?
                 .appendingPathComponent("Resources", isDirectory: true)
                 .appendingPathComponent("DefaultPets", isDirectory: true)
@@ -198,9 +193,34 @@ struct JSONConfigStore {
                 .appendingPathComponent("默认", isDirectory: true)
         ]
 
-        return candidates.compactMap { $0 }.first {
+        if let directMatch = directCandidates.compactMap({ $0 }).first(where: {
             FileManager.default.fileExists(atPath: $0.path)
+        }) {
+            return directMatch
         }
+
+        guard let resourceURL = Bundle.main.resourceURL else {
+            return nil
+        }
+
+        let fm = FileManager.default
+        let enumerator = fm.enumerator(
+            at: resourceURL,
+            includingPropertiesForKeys: [.isDirectoryKey],
+            options: [.skipsHiddenFiles]
+        )
+
+        while let url = enumerator?.nextObject() as? URL {
+            guard url.lastPathComponent == "默认" else { continue }
+            let parent = url.deletingLastPathComponent()
+            guard parent.lastPathComponent == "DefaultPets",
+                  fm.fileExists(atPath: url.path) else {
+                continue
+            }
+            return url
+        }
+
+        return nil
     }
 
     private static func isUUIDLike(_ value: String) -> Bool {
@@ -288,6 +308,38 @@ struct JSONConfigStore {
             normalizedConfig.selectedPetID = normalizedConfig.assets.first?.petID ?? normalizedConfig.pets[0].id
         }
 
+        // 让主界面素材和当前宠物分组保持一致
+        if !normalizedConfig.assets.contains(where: {
+            $0.id == normalizedConfig.selectedAssetID && $0.petID == normalizedConfig.selectedPetID
+        }) {
+            normalizedConfig.selectedAssetID =
+                Self.preferredAssetID(for: normalizedConfig.selectedPetID, in: normalizedConfig)
+                ?? normalizedConfig.assets.first?.id
+                ?? ""
+        }
+
         return normalizedConfig
+    }
+
+    private static func preferredAssetID(for petID: String, in configuration: PetConfiguration) -> String? {
+        let petAssets = configuration.assets.filter { $0.petID == petID }
+        guard !petAssets.isEmpty else {
+            return nil
+        }
+
+        if let defaultID = configuration.defaultAnimationAssetID,
+           let defaultAsset = petAssets.first(where: { $0.id == defaultID }) {
+            return defaultAsset.id
+        }
+
+        if let animatedAsset = petAssets.first(where: { $0.kind == .animation }) {
+            return animatedAsset.id
+        }
+
+        if let videoAsset = petAssets.first(where: { $0.kind == .video }) {
+            return videoAsset.id
+        }
+
+        return petAssets.first?.id
     }
 }

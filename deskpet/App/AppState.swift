@@ -93,6 +93,7 @@ final class AppState: ObservableObject {
 
     init() {
         var initialConfiguration = configStore.load()
+        initialConfiguration.appearance.healthGuardian.isEnabled = false
         if initialConfiguration.idleMessages.isEmpty {
             initialConfiguration.idleMessages = PetConfiguration.default.idleMessages
         }
@@ -100,6 +101,9 @@ final class AppState: ObservableObject {
         try? configStore.save(initialConfiguration)
         self.configuration = initialConfiguration
         self.floatingPetViewModel = FloatingPetViewModel(configuration: initialConfiguration)
+        self.floatingPetViewModel.healthGuardianDidComplete = { [weak self] in
+            self?.disableHealthGuardianAfterCompletion()
+        }
 #if DIRECT_DMG
         Task {
             await refreshAvailableUpdate()
@@ -134,11 +138,25 @@ final class AppState: ObservableObject {
         }
     }
 
+    private func disableHealthGuardianAfterCompletion() {
+        guard configuration.appearance.healthGuardian.isEnabled else {
+            return
+        }
+
+        updateConfiguration { config in
+            config.appearance.healthGuardian.isEnabled = false
+        }
+        ControlPanelWindowController.shared.refreshIfBound(to: self)
+    }
+
     func selectAsset(id: String) {
         var nextConfiguration = configuration
         nextConfiguration.selectedAssetID = id
 
         if let asset = nextConfiguration.assets.first(where: { $0.id == id }) {
+            if asset.petID == nextConfiguration.selectedPetID {
+                nextConfiguration.defaultAnimationAssetID = id
+            }
             floatingPetViewModel.selectAsset(asset, configuration: nextConfiguration)
         } else {
             floatingPetViewModel.apply(configuration: nextConfiguration)
@@ -155,9 +173,7 @@ final class AppState: ObservableObject {
     func selectPet(id: String) {
         var nextConfiguration = configuration
         nextConfiguration.selectedPetID = id
-        if let firstAsset = nextConfiguration.assets.first(where: { $0.petID == id }) {
-            nextConfiguration.selectedAssetID = firstAsset.id
-        }
+        nextConfiguration.selectedAssetID = preferredAssetID(for: id, in: nextConfiguration) ?? nextConfiguration.selectedAssetID
         nextConfiguration.normalizeInteractionConfiguration()
         nextConfiguration.normalizeIdleMessages()
         configuration = nextConfiguration
@@ -167,6 +183,28 @@ final class AppState: ObservableObject {
         } catch {
             floatingPetViewModel.showBubble("配置保存失败")
         }
+    }
+
+    private func preferredAssetID(for petID: String, in configuration: PetConfiguration) -> String? {
+        let petAssets = configuration.assets.filter { $0.petID == petID }
+        guard !petAssets.isEmpty else {
+            return nil
+        }
+
+        if let defaultID = configuration.defaultAnimationAssetID,
+           let defaultAsset = petAssets.first(where: { $0.id == defaultID }) {
+            return defaultAsset.id
+        }
+
+        if let animatedAsset = petAssets.first(where: { $0.kind == .animation }) {
+            return animatedAsset.id
+        }
+
+        if let videoAsset = petAssets.first(where: { $0.kind == .video }) {
+            return videoAsset.id
+        }
+
+        return petAssets.first?.id
     }
 
     func addPet(name: String) {

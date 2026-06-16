@@ -61,4 +61,11 @@ final class ControlPanelWindowController: NSWindowController {
         window.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
     }
+
+    func refreshIfBound(to appState: AppState) {
+        guard boundAppState === appState else {
+            return
+        }
+        panelView?.refreshContent()
+    }
 }

@@ -41,8 +41,6 @@ final class AppKitControlPanelView: NSView {
     private var loadedTabIDs = Set<String>()
     private var navigationButtons: [String: ControlPanelTabButton] = [:]
     private var pendingInteractionScrollID: String?
-    private var selectedInteractionPetID: String?
-    private var selectedIdlePetID: String?
 
     init(appState: AppState) {
         self.appState = appState
@@ -421,24 +419,7 @@ final class AppKitControlPanelView: NSView {
         headerRow.addArrangedSubview(NSButton(title: "新增按钮", target: self, action: #selector(addInteraction)))
         root.addArrangedSubview(headerRow)
 
-        let activeInteractionPetID = selectedInteractionPetID ?? appState.configuration.selectedPetID
-        let petsRow = NSStackView()
-        petsRow.orientation = .horizontal
-        petsRow.alignment = .centerY
-        petsRow.spacing = 8
-        petsRow.addArrangedSubview(label("宠物分组", font: .systemFont(ofSize: 14, weight: .semibold)))
-        for pet in appState.configuration.pets {
-            let button = IdentifiedButton(
-                title: activeInteractionPetID == pet.id ? "已选·\(pet.name)" : pet.name,
-                identifierValue: pet.id,
-                target: self,
-                action: #selector(selectInteractionPet(_:))
-            )
-            petsRow.addArrangedSubview(button)
-        }
-        petsRow.addArrangedSubview(spacer())
-        root.addArrangedSubview(petsRow)
-
+        let activeInteractionPetID = appState.configuration.selectedPetID
         let cycleSettings = appState.configuration.interactionCycleSettings(for: activeInteractionPetID)
         let cycleRow = NSStackView()
         cycleRow.orientation = .horizontal
@@ -446,6 +427,13 @@ final class AppKitControlPanelView: NSView {
         cycleRow.spacing = 12
 
         let cycleToggle = NSButton(checkboxWithTitle: "交互按钮自动轮播", target: self, action: #selector(toggleInteractionAutoCycle(_:)))
+        cycleToggle.attributedTitle = NSAttributedString(
+            string: "交互按钮自动轮播",
+            attributes: [
+                .font: NSFont.systemFont(ofSize: 13, weight: .semibold),
+                .foregroundColor: NSColor.systemBlue
+            ]
+        )
         cycleToggle.state = cycleSettings.autoCycleEnabled ? .on : .off
         cycleToggle.identifier = NSUserInterfaceItemIdentifier(activeInteractionPetID)
         cycleRow.addArrangedSubview(cycleToggle)
@@ -469,6 +457,23 @@ final class AppKitControlPanelView: NSView {
         cycleRow.addArrangedSubview(intervalPopup)
         cycleRow.addArrangedSubview(spacer())
         root.addArrangedSubview(cycleRow)
+
+        let petsRow = NSStackView()
+        petsRow.orientation = .horizontal
+        petsRow.alignment = .centerY
+        petsRow.spacing = 8
+        petsRow.addArrangedSubview(label("宠物分组", font: .systemFont(ofSize: 14, weight: .semibold)))
+        for pet in appState.configuration.pets {
+            let button = IdentifiedButton(
+                title: activeInteractionPetID == pet.id ? "已选·\(pet.name)" : pet.name,
+                identifierValue: pet.id,
+                target: self,
+                action: #selector(selectInteractionPet(_:))
+            )
+            petsRow.addArrangedSubview(button)
+        }
+        petsRow.addArrangedSubview(spacer())
+        root.addArrangedSubview(petsRow)
 
         let formList = verticalContainer()
         formList.edgeInsets = NSEdgeInsets(top: 0, left: 0, bottom: 0, right: 0)
@@ -687,7 +692,7 @@ final class AppKitControlPanelView: NSView {
         headerRow.orientation = .horizontal
         headerRow.alignment = .centerY
         headerRow.spacing = 8
-        headerRow.addArrangedSubview(label("桌宠健康官", font: .systemFont(ofSize: 18, weight: .semibold)))
+        headerRow.addArrangedSubview(label("锁屏健康设置", font: .systemFont(ofSize: 18, weight: .semibold)))
         headerRow.addArrangedSubview(spacer())
         root.addArrangedSubview(headerRow)
         let content = healthGuardianSection()
@@ -725,6 +730,22 @@ final class AppKitControlPanelView: NSView {
         appearanceDelayPopup.setContentHuggingPriority(.required, for: .horizontal)
         appearanceDelayPopup.setContentCompressionResistancePriority(.required, for: .horizontal)
         section.addArrangedSubview(formRow(title: "桌宠出现倒计时", content: appearanceDelayPopup, addsTrailingSpacer: true))
+
+        let guardianPetSizePopup = NSPopUpButton()
+        for option in healthGuardianPetSizeOptions() {
+            guardianPetSizePopup.addItem(withTitle: option.title)
+            guardianPetSizePopup.lastItem?.representedObject = option.size
+        }
+        if let item = guardianPetSizePopup.itemArray.first(where: { ($0.representedObject as? Double) == settings.petSize }) {
+            guardianPetSizePopup.select(item)
+        }
+        guardianPetSizePopup.target = self
+        guardianPetSizePopup.action = #selector(updateHealthGuardianPetSize(_:))
+        guardianPetSizePopup.translatesAutoresizingMaskIntoConstraints = false
+        guardianPetSizePopup.widthAnchor.constraint(equalToConstant: 140).isActive = true
+        guardianPetSizePopup.setContentHuggingPriority(.required, for: .horizontal)
+        guardianPetSizePopup.setContentCompressionResistancePriority(.required, for: .horizontal)
+        section.addArrangedSubview(formRow(title: "桌宠尺寸", content: guardianPetSizePopup, addsTrailingSpacer: true))
 
         let forcedRestPopup = NSPopUpButton()
         for option in healthGuardianForcedRestOptions() {
@@ -788,7 +809,7 @@ final class AppKitControlPanelView: NSView {
         petsRow.alignment = .centerY
         petsRow.spacing = 8
         petsRow.addArrangedSubview(label("宠物分组", font: .systemFont(ofSize: 14, weight: .semibold)))
-        let activeIdlePetID = selectedIdlePetID ?? appState.configuration.selectedPetID
+        let activeIdlePetID = appState.configuration.selectedPetID
         for pet in appState.configuration.pets {
             let button = IdentifiedButton(
                 title: activeIdlePetID == pet.id ? "已选·\(pet.name)" : pet.name,
@@ -919,6 +940,16 @@ final class AppKitControlPanelView: NSView {
         ]
     }
 
+    private func healthGuardianPetSizeOptions() -> [(title: String, size: Double)] {
+        [
+            ("400px", 400),
+            ("600px", 600),
+            ("800px", 800),
+            ("1000px", 1000),
+            ("1200px", 1200)
+        ]
+    }
+
     private func assetUploadHelpView() -> NSView {
         let box = NSBox()
         box.title = ""
@@ -1011,7 +1042,7 @@ final class AppKitControlPanelView: NSView {
         let marketingVersion = info?["CFBundleShortVersionString"] as? String ?? "1.0"
         let buildVersion = info?["CFBundleVersion"] as? String ?? "1"
 #if DIRECT_DMG
-        return "软件版本：DeskPet dmg-\(marketingVersion) (\(buildVersion))"
+        return "软件版本：DeskPet-DirectDMG-\(marketingVersion) (\(buildVersion))"
 #else
         return "软件版本：DeskPet-\(marketingVersion) (\(buildVersion))"
 #endif
@@ -1452,18 +1483,20 @@ final class AppKitControlPanelView: NSView {
     }
 
     @objc private func selectPet(_ sender: IdentifiedButton) {
-        appState.selectPet(id: sender.identifierValue)
-        rebuildTabs()
+        selectGlobalPet(sender.identifierValue)
     }
 
     @objc private func selectIdlePet(_ sender: IdentifiedButton) {
-        selectedIdlePetID = sender.identifierValue
-        refreshContent()
+        selectGlobalPet(sender.identifierValue)
     }
 
     @objc private func selectInteractionPet(_ sender: IdentifiedButton) {
-        selectedInteractionPetID = sender.identifierValue
-        refreshContent()
+        selectGlobalPet(sender.identifierValue)
+    }
+
+    private func selectGlobalPet(_ petID: String) {
+        appState.selectPet(id: petID)
+        rebuildTabs()
     }
 
     private func selectPetForUpload() -> PetProfile? {
@@ -1681,7 +1714,7 @@ final class AppKitControlPanelView: NSView {
             petPopup.addItem(withTitle: pet.name)
             petPopup.lastItem?.representedObject = pet.id
         }
-        let defaultPetID = selectedInteractionPetID ?? appState.configuration.selectedPetID
+        let defaultPetID = appState.configuration.selectedPetID
         if let index = appState.configuration.pets.firstIndex(where: { $0.id == defaultPetID }) {
             petPopup.selectItem(at: index)
         }
@@ -1706,7 +1739,7 @@ final class AppKitControlPanelView: NSView {
                 responses: ["喵"],
                 mode: .textOnly,
                 actionAssetID: nil,
-                actionDuration: 2,
+                actionDuration: 4,
                 promptBefore: "",
                 promptAfter: "",
                 voiceAfter: "",
@@ -1714,7 +1747,6 @@ final class AppKitControlPanelView: NSView {
             )
             config.interactionButtons.append(next)
         }
-        selectedInteractionPetID = petID
         pendingInteractionScrollID = newInteractionID
         rebuildTabs()
     }
@@ -1821,7 +1853,7 @@ final class AppKitControlPanelView: NSView {
     }
 
     @objc private func toggleInteractionAutoCycle(_ sender: NSButton) {
-        let petID = sender.identifier?.rawValue ?? selectedInteractionPetID ?? appState.configuration.selectedPetID
+        let petID = sender.identifier?.rawValue ?? appState.configuration.selectedPetID
         let enabled = sender.state == .on
         appState.updateConfiguration { config in
             guard let index = config.interactionCycleSettings.firstIndex(where: { $0.petID == petID }) else {
@@ -1870,7 +1902,7 @@ final class AppKitControlPanelView: NSView {
             $0.idleMessages.append(
                 IdleMessageConfig(
                     id: UUID().uuidString,
-                    petID: selectedIdlePetID ?? $0.selectedPetID,
+                    petID: $0.selectedPetID,
                     text: text,
                     enabled: true
                 )
@@ -1934,6 +1966,13 @@ final class AppKitControlPanelView: NSView {
         }
     }
 
+    @objc private func updateHealthGuardianPetSize(_ sender: NSPopUpButton) {
+        let size = sender.selectedItem?.representedObject as? Double ?? 800
+        appState.updateConfiguration {
+            $0.appearance.healthGuardian.petSize = size
+        }
+    }
+
     @objc private func updateHealthGuardianRestReminders(_ sender: NSTextField) {
         let values = sender.stringValue
             .split(separator: "/")
@@ -1971,6 +2010,8 @@ final class ControlPanelTabButton: NSButton {
     private let contentStack = NSStackView()
     private let iconView = NSImageView()
     private let titleLabel = NSTextField(labelWithString: "")
+    private var isSelectedTab = false
+    private var isPointerInside = false
 
     init(title: String, symbolName: String, identifierValue: String) {
         self.identifierValue = identifierValue
@@ -2035,13 +2076,58 @@ final class ControlPanelTabButton: NSButton {
         NSSize(width: 118, height: 64)
     }
 
+    override func acceptsFirstMouse(for event: NSEvent?) -> Bool {
+        true
+    }
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        trackingAreas.forEach(removeTrackingArea)
+        addTrackingArea(
+            NSTrackingArea(
+                rect: bounds,
+                options: [.activeAlways, .inVisibleRect, .mouseEnteredAndExited],
+                owner: self,
+                userInfo: nil
+            )
+        )
+    }
+
+    override func resetCursorRects() {
+        discardCursorRects()
+        addCursorRect(bounds, cursor: .pointingHand)
+    }
+
+    override func mouseEntered(with event: NSEvent) {
+        isPointerInside = true
+        updateAppearance()
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        isPointerInside = false
+        updateAppearance()
+    }
+
     func setSelected(_ selected: Bool) {
-        let textColor = selected ? NSColor.white : NSColor.secondaryLabelColor
-        layer?.backgroundColor = selected
+        isSelectedTab = selected
+        updateAppearance()
+    }
+
+    private func updateAppearance() {
+        let textColor: NSColor
+        if isSelectedTab {
+            textColor = .white
+        } else if isPointerInside {
+            textColor = .labelColor
+        } else {
+            textColor = .secondaryLabelColor
+        }
+
+        layer?.backgroundColor = isSelectedTab
             ? NSColor.systemBlue.cgColor
             : NSColor.clear.cgColor
-        layer?.shadowColor = selected ? NSColor.systemBlue.withAlphaComponent(0.22).cgColor : NSColor.clear.cgColor
-        layer?.shadowOpacity = selected ? 1 : 0
+        layer?.shadowColor = isSelectedTab ? NSColor.systemBlue.withAlphaComponent(0.22).cgColor : NSColor.clear.cgColor
+        layer?.shadowOpacity = isSelectedTab ? 1 : 0
         layer?.shadowOffset = NSSize(width: 0, height: -2)
         layer?.shadowRadius = 10
         iconView.contentTintColor = textColor
@@ -2316,7 +2402,7 @@ final class SettingsInfoRowView: NSControl {
 
         let titleLabel = NSTextField(labelWithString: title)
         titleLabel.font = .systemFont(ofSize: 15, weight: .medium)
-        titleLabel.textColor = .labelColor
+        titleLabel.textColor = actionType == .contact ? .systemBlue : .labelColor
         titleLabel.alignment = .left
         titleLabel.lineBreakMode = .byTruncatingTail
         titleLabel.translatesAutoresizingMaskIntoConstraints = false
@@ -2431,10 +2517,17 @@ private extension PetAsset {
 }
 
 fileprivate final class VerticallyCenteredTextFieldCell: NSTextFieldCell {
+    var horizontalPadding: CGFloat = 0
+
+    private func paddedRect(for bounds: NSRect) -> NSRect {
+        bounds.insetBy(dx: horizontalPadding, dy: 0)
+    }
+
     private func verticallyCenteredRect(for bounds: NSRect) -> NSRect {
-        var rect = super.drawingRect(forBounds: bounds)
-        let textHeight = cellSize(forBounds: bounds).height
-        rect.origin.y = bounds.origin.y + max(0, (bounds.height - textHeight) / 2)
+        let paddedBounds = paddedRect(for: bounds)
+        var rect = super.drawingRect(forBounds: paddedBounds)
+        let textHeight = cellSize(forBounds: paddedBounds).height
+        rect.origin.y = paddedBounds.origin.y + max(0, (paddedBounds.height - textHeight) / 2)
         rect.size.height = min(bounds.height, textHeight)
         return rect
     }
@@ -2476,6 +2569,7 @@ fileprivate extension NSTextField {
         let centeredCell = VerticallyCenteredTextFieldCell(textCell: currentString)
         centeredCell.font = currentFont
         centeredCell.alignment = currentAlignment
+        centeredCell.horizontalPadding = 8
         centeredCell.sendsActionOnEndEditing = true
         centeredCell.isEditable = true
         centeredCell.isSelectable = true

@@ -17,6 +17,8 @@ final class AppKitFloatingPetView: NSView {
     private let bubbleContainer = NSView()
     private let bubbleLabel = NSTextField(labelWithString: "")
     private let countdownContainer = NSView()
+    private let countdownStack = NSStackView()
+    private let countdownIconView = NSImageView()
     private let countdownLabel = NSTextField(labelWithString: "")
     private let buttonStack = NSStackView()
     private let settingsButton = FloatingActionButton(title: "设置", target: nil, action: nil)
@@ -29,6 +31,7 @@ final class AppKitFloatingPetView: NSView {
     private var prewarmTask: Task<Void, Never>?
     private var latestBubbleText: String?
     private var latestGuardianReminderText: String?
+    private var bubbleLabelBaseFont: NSFont?
     private static let floatingButtonWidth: CGFloat = 108
     private static let floatingButtonHeight: CGFloat = 32
     private static let floatingButtonCornerRadius: CGFloat = 10
@@ -119,6 +122,7 @@ final class AppKitFloatingPetView: NSView {
         bubbleLabel.drawsBackground = false
         bubbleLabel.textColor = NSColor.black.withAlphaComponent(0.86)
         bubbleLabel.font = .systemFont(ofSize: 14, weight: .semibold)
+        bubbleLabelBaseFont = bubbleLabel.font
         bubbleLabel.alignment = .center
         bubbleLabel.lineBreakMode = .byWordWrapping
         bubbleLabel.maximumNumberOfLines = 3
@@ -154,6 +158,18 @@ final class AppKitFloatingPetView: NSView {
         countdownLabel.alignment = .center
         countdownLabel.translatesAutoresizingMaskIntoConstraints = false
 
+        countdownIconView.image = NSImage(systemSymbolName: "timer", accessibilityDescription: "倒计时")
+        countdownIconView.contentTintColor = NSColor.black.withAlphaComponent(0.86)
+        countdownIconView.imageScaling = .scaleProportionallyUpOrDown
+        countdownIconView.translatesAutoresizingMaskIntoConstraints = false
+
+        countdownStack.orientation = .horizontal
+        countdownStack.alignment = .centerY
+        countdownStack.spacing = 8
+        countdownStack.translatesAutoresizingMaskIntoConstraints = false
+        countdownStack.addArrangedSubview(countdownIconView)
+        countdownStack.addArrangedSubview(countdownLabel)
+
         countdownContainer.wantsLayer = true
         countdownContainer.layer?.backgroundColor = NSColor.white.cgColor
         countdownContainer.layer?.cornerRadius = 14
@@ -163,14 +179,18 @@ final class AppKitFloatingPetView: NSView {
         countdownContainer.layer?.shadowRadius = 5
         countdownContainer.layer?.masksToBounds = false
         countdownContainer.isHidden = true
-        countdownContainer.addSubview(countdownLabel)
+        countdownContainer.addSubview(countdownStack)
         addSubview(countdownContainer)
 
         NSLayoutConstraint.activate([
-            countdownLabel.leadingAnchor.constraint(equalTo: countdownContainer.leadingAnchor, constant: 18),
-            countdownLabel.trailingAnchor.constraint(equalTo: countdownContainer.trailingAnchor, constant: -18),
-            countdownLabel.topAnchor.constraint(equalTo: countdownContainer.topAnchor, constant: 10),
-            countdownLabel.bottomAnchor.constraint(equalTo: countdownContainer.bottomAnchor, constant: -10)
+            countdownStack.centerXAnchor.constraint(equalTo: countdownContainer.centerXAnchor),
+            countdownStack.centerYAnchor.constraint(equalTo: countdownContainer.centerYAnchor),
+            countdownStack.leadingAnchor.constraint(greaterThanOrEqualTo: countdownContainer.leadingAnchor, constant: 18),
+            countdownStack.trailingAnchor.constraint(lessThanOrEqualTo: countdownContainer.trailingAnchor, constant: -18),
+            countdownStack.topAnchor.constraint(greaterThanOrEqualTo: countdownContainer.topAnchor, constant: 10),
+            countdownStack.bottomAnchor.constraint(lessThanOrEqualTo: countdownContainer.bottomAnchor, constant: -10),
+            countdownIconView.widthAnchor.constraint(equalToConstant: 22),
+            countdownIconView.heightAnchor.constraint(equalToConstant: 22)
         ])
 
         buttonStack.orientation = .vertical
@@ -393,17 +413,30 @@ final class AppKitFloatingPetView: NSView {
 
         quitButton.frame = CGRect(x: settingsX, y: settingsY + settingsHeight + 8, width: Self.floatingButtonWidth, height: settingsHeight)
 
-        let bubbleSize = measuredBubbleSize(maxWidth: min(320, max(180, petSize + 40)))
+        let bubbleMaxWidth: CGFloat
+        if latestGuardianReminderText != nil {
+            let screenWidth = window?.screen?.visibleFrame.width ?? NSScreen.main?.visibleFrame.width ?? 1440
+            bubbleMaxWidth = min(560, max(260, min(bounds.width - 32, screenWidth - 80)))
+        } else {
+            bubbleMaxWidth = min(320, max(180, petSize + 40))
+        }
+        let countdownSize = measuredCountdownSize()
+        var bubbleSize = measuredBubbleSize(maxWidth: bubbleMaxWidth)
+        if latestGuardianReminderText != nil, !countdownContainer.isHidden {
+            bubbleSize.width = min(bubbleMaxWidth, countdownSize.width)
+            bubbleSize.height = max(50, bubbleSize.height)
+        }
+        let bubbleCenterX = latestGuardianReminderText == nil ? petSize / 2 : bounds.midX
         bubbleContainer.frame = CGRect(
-            x: max(0, (petSize - bubbleSize.width) / 2),
+            x: max(0, bubbleCenterX - bubbleSize.width / 2),
             y: 8,
             width: bubbleSize.width,
             height: bubbleSize.height
         )
 
-        let countdownSize = measuredCountdownSize()
+        let countdownCenterX = latestGuardianReminderText == nil ? petSize / 2 : bounds.midX
         countdownContainer.frame = CGRect(
-            x: max(0, (petSize - countdownSize.width) / 2),
+            x: max(0, countdownCenterX - countdownSize.width / 2),
             y: bubbleContainer.frame.maxY + (hasBubble ? 8 : 0),
             width: countdownSize.width,
             height: countdownSize.height
@@ -453,12 +486,18 @@ final class AppKitFloatingPetView: NSView {
 
         let attributes: [NSAttributedString.Key: Any] = [.font: countdownLabel.font as Any]
         let textSize = ceil((countdownLabel.stringValue as NSString).size(withAttributes: attributes).width)
-        return NSSize(width: max(132, textSize + 36), height: 50)
+        return NSSize(width: max(158, textSize + 66) * 1.2, height: 50)
     }
 
     private func updateTopMessagePresentation() {
         let displayText = latestGuardianReminderText ?? latestBubbleText
         bubbleLabel.stringValue = displayText ?? ""
+        if latestGuardianReminderText != nil {
+            bubbleLabel.font = .systemFont(ofSize: 20, weight: .semibold)
+            bubbleLabel.alignment = .center
+        } else {
+            bubbleLabel.font = bubbleLabelBaseFont
+        }
         bubbleContainer.isHidden = displayText == nil
         refreshLayout()
     }
@@ -660,6 +699,7 @@ final class PetMediaPlaybackView: NSView {
     private var imageLoadTask: Task<Void, Never>?
     private var activeLoadToken = UUID()
     private var hasRenderedMedia = false
+    private let transitionDuration: CFTimeInterval = 0.5
 
     private static var frameCache: [FrameCacheKey: [Frame]] = [:]
     private static var frameCacheOrder: [FrameCacheKey] = []
@@ -705,8 +745,8 @@ final class PetMediaPlaybackView: NSView {
         imageLoadTask?.cancel()
         let loadToken = UUID()
         activeLoadToken = loadToken
-        stopPlayback(clearImage: false)
         prepareSwitchTransition()
+        stopPlayback(clearImage: false)
 
         switch fileExtension {
         case "webp":
@@ -745,8 +785,8 @@ final class PetMediaPlaybackView: NSView {
     func showPlaceholder(label: String) {
         imageLoadTask?.cancel()
         stopPlayback()
-        prepareSwitchTransition()
         imageLayer.contents = Self.placeholderImage(label: label)
+        fadeInImageLayer()
         hasRenderedMedia = true
     }
 
@@ -790,7 +830,9 @@ final class PetMediaPlaybackView: NSView {
             return
         }
 
+        imageLayer.opacity = 0
         imageLayer.contents = loadedFrames[0].image
+        fadeInImageLayer()
         hasRenderedMedia = true
 
         guard loadedFrames.count > 1 else {
@@ -892,21 +934,29 @@ final class PetMediaPlaybackView: NSView {
         guard hasRenderedMedia else { return }
         let transition = CATransition()
         transition.type = .fade
-        transition.subtype = .fromRight
-        transition.duration = 0.22
+        transition.duration = transitionDuration
         transition.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
         layer?.add(transition, forKey: "deskpet.media.transition")
     }
 
+    private func fadeInImageLayer() {
+        addOpacityAnimation(to: imageLayer, from: 0, to: 1)
+    }
+
     private func fadeInPlayerLayer() {
         guard let playerLayer else { return }
+        addOpacityAnimation(to: playerLayer, from: 0, to: 1)
+    }
+
+    private func addOpacityAnimation(to layer: CALayer?, from: Float, to: Float) {
+        guard let layer else { return }
         let animation = CABasicAnimation(keyPath: "opacity")
-        animation.fromValue = 0
-        animation.toValue = 1
-        animation.duration = 0.22
+        animation.fromValue = from
+        animation.toValue = to
+        animation.duration = transitionDuration
         animation.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
-        playerLayer.opacity = 1
-        playerLayer.add(animation, forKey: "deskpet.media.player.fadein")
+        layer.opacity = to
+        layer.add(animation, forKey: "deskpet.media.opacity")
     }
 
     private func stopPlayback(clearImage: Bool = true) {

@@ -7,6 +7,9 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		62A3C7D1E9F2401B8C5D6E70 /* DefaultPets in Resources */ = {isa = PBXBuildFile; fileRef = 409227FEFFC0F0809C9C1611 /* DefaultPets */; };
+		62A3C7D2E9F2401B8C5D6E70 /* DefaultPets in Resources */ = {isa = PBXBuildFile; fileRef = 409227FEFFC0F0809C9C1611 /* DefaultPets */; };
+		62A3C7D3E9F2401B8C5D6E70 /* RedeemCodes in Resources */ = {isa = PBXBuildFile; fileRef = 4D460C8CC7183A95E69D8F08 /* RedeemCodes */; };
 		A5C52120CE69FF7BEE28F837 /* Cocoa.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A1D45B71349601B020A4F0C0 /* Cocoa.framework */; };
 /* End PBXBuildFile section */
 
@@ -44,6 +47,8 @@
 			membershipExceptions = (
 				Core/License/DirectDMGRedeemCodeValidator.swift,
 				Info.plist,
+				Resources/DefaultPets,
+				Resources/RedeemCodes,
 			);
 			target = 18AB1DB82FB18C8E00C57DCB /* deskpet */;
 		};
@@ -51,6 +56,8 @@
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				Info.plist,
+				Resources/DefaultPets,
+				Resources/RedeemCodes,
 			);
 			target = 773A54E9D22130369614ADD2 /* DeskPet-DirectDMG */;
 		};
@@ -299,6 +306,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				62A3C7D1E9F2401B8C5D6E70 /* DefaultPets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -320,6 +328,8 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				62A3C7D2E9F2401B8C5D6E70 /* DefaultPets in Resources */,
+				62A3C7D3E9F2401B8C5D6E70 /* RedeemCodes in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -516,7 +526,7 @@
 				CODE_SIGN_IDENTITY = "Apple Development";
 				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 41;
 				DEVELOPMENT_TEAM = SG9547P48H;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_DEBUG_DYLIB = NO;
@@ -565,7 +575,7 @@
 				CODE_SIGN_IDENTITY = "Apple Development";
 				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
+				CURRENT_PROJECT_VERSION = 41;
 				DEVELOPMENT_TEAM = SG9547P48H;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_DEBUG_DYLIB = NO;
@@ -720,7 +730,7 @@
 				CODE_SIGN_IDENTITY = "Apple Development";
 				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 33;
+				CURRENT_PROJECT_VERSION = 41;
 				DESKPET_UPDATE_MANIFEST_URL = "";
 				DEVELOPMENT_TEAM = SG9547P48H;
 				ENABLE_APP_SANDBOX = YES;
@@ -738,7 +748,7 @@
 				LD_RUNPATH_SEARCH_PATHS = "@executable_path/Frameworks";
 				"LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]" = "@executable_path/../Frameworks";
 				MACOSX_DEPLOYMENT_TARGET = 15.6;
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 1.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.wxyapp.deskpet.direct;
 				PRODUCT_NAME = "DeskPet-DirectDMG";
 				PROVISIONING_PROFILE_SPECIFIER = "";
@@ -771,7 +781,7 @@
 				CODE_SIGN_IDENTITY = "Apple Development";
 				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 33;
+				CURRENT_PROJECT_VERSION = 41;
 				DESKPET_UPDATE_MANIFEST_URL = "";
 				DEVELOPMENT_TEAM = SG9547P48H;
 				ENABLE_APP_SANDBOX = YES;
@@ -789,7 +799,7 @@
 				LD_RUNPATH_SEARCH_PATHS = "@executable_path/Frameworks";
 				"LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]" = "@executable_path/../Frameworks";
 				MACOSX_DEPLOYMENT_TARGET = 15.6;
-				MARKETING_VERSION = 1.0;
+				MARKETING_VERSION = 1.2;
 				PRODUCT_BUNDLE_IDENTIFIER = com.wxyapp.deskpet.direct;
 				PRODUCT_NAME = "DeskPet-DirectDMG";
 				PROVISIONING_PROFILE_SPECIFIER = "";
