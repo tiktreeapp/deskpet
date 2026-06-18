@@ -382,6 +382,7 @@ struct PetConfiguration: Codable, Equatable {
         redeemedCodeHashes = try container.decodeIfPresent([String].self, forKey: .redeemedCodeHashes) ?? []
         normalizeInteractionConfiguration()
         normalizeIdleMessages()
+        normalizeLocalizedDefaults()
     }
 
     mutating func normalizeInteractionConfiguration() {
@@ -444,7 +445,6 @@ struct PetConfiguration: Codable, Equatable {
 
     mutating func normalizeIdleMessages() {
         let fallbackPetID = selectedPetID.isEmpty ? pets.first?.id ?? "默认" : selectedPetID
-        let oldDefaultTexts = Set(["今天也要摸鱼吗？", "喵，我在这里陪你。", "休息一下，看看窗外。"])
 
         idleMessages = idleMessages.map { message in
             var next = message
@@ -457,10 +457,38 @@ struct PetConfiguration: Codable, Equatable {
         for pet in pets {
             let messagesForPet = idleMessages.filter { $0.petID == pet.id }
             let textsForPet = Set(messagesForPet.map(\.text))
-            if messagesForPet.isEmpty || textsForPet == oldDefaultTexts {
+            if messagesForPet.isEmpty || Self.supportedIdleMessageDefaultSets.contains(textsForPet) {
                 idleMessages.removeAll { $0.petID == pet.id }
                 idleMessages.append(contentsOf: Self.defaultIdleMessages(for: pet.id))
             }
+        }
+    }
+
+    mutating func normalizeLocalizedDefaults() {
+        interactionButtons = interactionButtons.map { button in
+            if Self.matchesDefaultPrimaryInteraction(button) {
+                var next = button
+                next.name = L10n.tr("interaction.default.primary.name")
+                next.responses = L10n.defaultInteractionPrimaryResponses
+                next.promptBefore = L10n.tr("interaction.default.primary.prompt_before")
+                next.promptAfter = L10n.tr("interaction.default.primary.prompt_after")
+                return next
+            }
+
+            if Self.matchesDefaultSecondaryInteraction(button) {
+                var next = button
+                next.name = L10n.tr("interaction.default.secondary.name")
+                next.responses = L10n.defaultInteractionSecondaryResponses
+                next.promptBefore = L10n.tr("interaction.default.secondary.prompt_before")
+                next.promptAfter = L10n.tr("interaction.default.secondary.prompt_after")
+                return next
+            }
+
+            return button
+        }
+
+        if Self.supportedRestReminderDefaults.contains(appearance.healthGuardian.restReminders) {
+            appearance.healthGuardian.restReminders = AppearanceSettings.HealthGuardianSettings.defaultRestReminders
         }
     }
 
@@ -506,6 +534,71 @@ struct PetConfiguration: Codable, Equatable {
     static func defaultInteractionCycleSettings(for petID: String) -> InteractionCycleSettings {
         InteractionCycleSettings(petID: petID, autoCycleEnabled: false, autoCycleInterval: 30)
     }
+
+    private static let supportedIdleMessageDefaultSets: [Set<String>] = [
+        Set(["今天也要摸鱼吗？", "喵，我在这里陪你。", "休息一下，看看窗外。"]),
+        Set(["主人，我在这里陪你：）", "记得多喝水，主人~", "休息一下，看看窗外~"]),
+        Set(["主人，我在這裡陪你：）", "記得多喝水，主人~", "休息一下，看看窗外~"]),
+        Set(["I'm here with you, human :)", "Don't forget to drink some water", "Take a break and look outside"])
+    ]
+
+    private static let supportedRestReminderDefaults: [[String]] = [
+        ["起身伸个懒腰", "看风景注意护眼", "提个肛有助拉撒", "放个水有助吃喝", "来杯咖啡醒脑", "来杯茶放松心情"],
+        ["起身伸個懶腰", "看風景注意護眼", "提個肛有助拉撒", "放個水有助吃喝", "來杯咖啡醒腦", "來杯茶放鬆心情"],
+        [
+            "Stand up and stretch",
+            "Look into the distance and rest your eyes",
+            "Tighten your core for a quick reset",
+            "Take a water break",
+            "Grab a coffee to recharge",
+            "Have some tea and relax"
+        ],
+        [
+            "Stand up and stretch",
+            "Look into the distance and rest your eyes",
+            "Grab a coffee to recharge"
+        ]
+    ]
+
+    private static func matchesDefaultPrimaryInteraction(_ button: InteractionButtonConfig) -> Bool {
+        guard ["✋", "✋🏻"].contains(button.emoji) else {
+            return false
+        }
+
+        return supportedPrimaryInteractionDefaults.contains {
+            button.name == $0.name &&
+            button.responses == $0.responses &&
+            button.promptBefore == $0.promptBefore &&
+            button.promptAfter == $0.promptAfter
+        }
+    }
+
+    private static func matchesDefaultSecondaryInteraction(_ button: InteractionButtonConfig) -> Bool {
+        guard button.emoji == "🧶" else {
+            return false
+        }
+
+        return supportedSecondaryInteractionDefaults.contains {
+            button.name == $0.name &&
+            button.responses == $0.responses &&
+            button.promptBefore == $0.promptBefore &&
+            button.promptAfter == $0.promptAfter
+        }
+    }
+
+    private static let supportedPrimaryInteractionDefaults: [(name: String, responses: [String], promptBefore: String, promptAfter: String)] = [
+        ("摸摸", ["喵，好舒服", "再摸一下嘛", "呼噜呼噜"], "伸手摸摸猫猫", "猫猫眯起了眼睛"),
+        ("摸摸", ["喵，好舒服", "再摸一下嘛", "呼嚕呼嚕"], "伸手摸摸貓貓", "貓貓瞇起了眼睛"),
+        ("Pet", ["Meow, that feels great", "One more time", "Purr purr"], "Reach out and pet the kitty", "The kitty squints happily"),
+        ("Pat", ["Meow, that feels great", "One more time", "Purr purr"], "Reach out and pet the kitty", "The kitty squints happily")
+    ]
+
+    private static let supportedSecondaryInteractionDefaults: [(name: String, responses: [String], promptBefore: String, promptAfter: String)] = [
+        ("逗它", ["抓到了！", "再来一次", "猫猫盯住了你"], "拿出玩具", "猫猫跳了起来"),
+        ("逗牠", ["抓到了！", "再來一次", "貓貓盯住了你"], "拿出玩具", "貓貓跳了起來"),
+        ("Tease", ["Got it!", "Again!", "The kitty is staring at you"], "Take out a toy", "The kitty jumps up"),
+        ("Yarn", ["Caught it!", "Throw it again!", "The kitty is locked on"], "Take out the yarn ball", "The kitty leaps after it")
+    ]
 
     static let `default` = PetConfiguration(
         selectedPetID: "默认",

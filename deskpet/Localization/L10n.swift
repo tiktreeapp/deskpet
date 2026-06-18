@@ -27,7 +27,16 @@ enum L10n {
     }
 
     nonisolated static var defaultRestReminders: [String] {
-        [
+        let preferred = Locale.preferredLanguages.first?.lowercased() ?? Locale.current.identifier.lowercased()
+        if preferred.hasPrefix("en") {
+            return [
+                tr("health_guardian.reminder.1"),
+                tr("health_guardian.reminder.2"),
+                tr("health_guardian.reminder.5")
+            ]
+        }
+
+        return [
             tr("health_guardian.reminder.1"),
             tr("health_guardian.reminder.2"),
             tr("health_guardian.reminder.3"),

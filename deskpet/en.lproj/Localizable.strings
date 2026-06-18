@@ -77,18 +77,18 @@
 
 "interaction.mode.text_only" = "Text Only";
 "interaction.mode.action_asset" = "Action Asset";
-"interaction.default.primary.name" = "Pet";
+"interaction.default.primary.name" = "Pat";
 "interaction.default.primary.response.1" = "Meow, that feels great";
 "interaction.default.primary.response.2" = "One more time";
 "interaction.default.primary.response.3" = "Purr purr";
 "interaction.default.primary.prompt_before" = "Reach out and pet the kitty";
 "interaction.default.primary.prompt_after" = "The kitty squints happily";
-"interaction.default.secondary.name" = "Tease";
-"interaction.default.secondary.response.1" = "Got it!";
-"interaction.default.secondary.response.2" = "Again!";
-"interaction.default.secondary.response.3" = "The kitty is staring at you";
-"interaction.default.secondary.prompt_before" = "Take out a toy";
-"interaction.default.secondary.prompt_after" = "The kitty jumps up";
+"interaction.default.secondary.name" = "Yarn";
+"interaction.default.secondary.response.1" = "Caught it!";
+"interaction.default.secondary.response.2" = "Throw it again!";
+"interaction.default.secondary.response.3" = "The kitty is locked on";
+"interaction.default.secondary.prompt_before" = "Take out the yarn ball";
+"interaction.default.secondary.prompt_after" = "The kitty leaps after it";
 "interaction.default.empty_response" = "Meow";
 "interaction.default.fallback_name" = "Interact";
 
