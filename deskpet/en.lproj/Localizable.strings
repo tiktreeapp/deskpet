@@ -1,0 +1,265 @@
+"pet.default.name" = "Default";
+
+"floating.tap_fallback.1" = "Meow?";
+"floating.tap_fallback.2" = "You tapped the kitty";
+"floating.tap_fallback.3" = "You worked hard today";
+"floating.settings" = "Settings";
+"floating.quit" = "Quit";
+"floating.countdown.icon" = "Countdown";
+
+"window.control_panel.title" = "DeskPet Control Panel";
+
+"menu.about" = "About %@";
+"menu.show_control_panel" = "Show Control Panel";
+"menu.hide_app" = "Hide %@";
+"menu.hide_others" = "Hide Others";
+"menu.show_all" = "Show All";
+"menu.quit_app" = "Quit %@";
+"menu.file" = "File";
+"menu.assets" = "Assets";
+"menu.interactions" = "Interactions";
+"menu.health_guardian" = "Health Guardian";
+"menu.appearance" = "Display";
+"menu.close_window" = "Close Window";
+"menu.edit" = "Edit";
+"menu.undo" = "Undo";
+"menu.redo" = "Redo";
+"menu.cut" = "Cut";
+"menu.copy" = "Copy";
+"menu.paste" = "Paste";
+"menu.select_all" = "Select All";
+"menu.view" = "View";
+"menu.pet_size" = "Pet Size";
+"menu.enter_full_screen" = "Enter Full Screen";
+"menu.window" = "Window";
+"menu.minimize" = "Minimize";
+"menu.zoom" = "Zoom";
+"menu.bring_all_to_front" = "Bring All to Front";
+"menu.help" = "Help";
+"menu.app_help" = "%@ Help";
+
+"error.asset.unsupported_format" = "Only MOV files are supported";
+"error.asset.invalid_duration" = "Invalid video duration";
+"error.asset.too_long" = "Video exceeds 3 seconds. Please trim it and try again";
+"error.asset.missing_video_track" = "No video track detected";
+"error.asset.webp_encoder_unavailable" = "This system does not support WebP encoding";
+"error.asset.ffmpeg_failed" = "ffmpeg conversion failed: %@";
+"error.asset.webp_tool_unavailable" = "This system does not support WebP writing, and external toolchains are disabled";
+"error.asset.frame_extraction_failed" = "Frame extraction failed: %@";
+"error.asset.frame_reason.no_frames_generated" = "No frames were generated";
+"error.asset.frame_reason.no_frames_extracted" = "No frames could be extracted successfully";
+"error.asset.coreml_matting_failed" = "Core ML matting failed: %@";
+"error.asset.animated_output_required" = "Only a single frame was generated. Please retry or check the input video";
+"error.asset.destination_create_failed" = "Failed to create WebP output";
+"error.asset.reader_add_output_failed" = "Failed to initialize video reader";
+"error.asset.reader_start_failed" = "Failed to start reading: %@";
+"error.asset.reader_failed" = "Read failed: %@";
+"error.asset.finalize_failed" = "Failed to write WebP";
+"error.asset.ffmpeg_unavailable" = "ffmpeg was not found on this system";
+"error.config_save_failed" = "Failed to save configuration";
+"error.asset_upload_failed" = "Asset upload failed: %@";
+"error.asset_add_failed" = "Failed to add asset";
+"error.voice_upload_failed" = "Voice upload failed";
+
+"progress.unsupported_format" = "Unsupported format";
+"progress.uploading" = "Uploading...";
+"progress.mov_processing_start" = "Upload complete. Starting Core ML matting and conversion...";
+"progress.mov_processing_percent" = "Core ML matting and conversion... %d%%";
+"progress.upload_complete" = "Upload complete";
+"progress.asset_added" = "Added to asset list";
+"progress.processing_failed" = "Processing failed: %@";
+"progress.animation_conversion_start" = "Upload complete. Starting animation conversion...";
+"progress.animation_conversion_percent" = "Converting animation... %d%%";
+"progress.animation_conversion_complete" = "Conversion complete (%@)";
+"progress.animation_conversion_failed" = "Conversion failed: %@";
+
+"app.new_pet.default_name" = "New Pet";
+
+"interaction.mode.text_only" = "Text Only";
+"interaction.mode.action_asset" = "Action Asset";
+"interaction.default.primary.name" = "Pet";
+"interaction.default.primary.response.1" = "Meow, that feels great";
+"interaction.default.primary.response.2" = "One more time";
+"interaction.default.primary.response.3" = "Purr purr";
+"interaction.default.primary.prompt_before" = "Reach out and pet the kitty";
+"interaction.default.primary.prompt_after" = "The kitty squints happily";
+"interaction.default.secondary.name" = "Tease";
+"interaction.default.secondary.response.1" = "Got it!";
+"interaction.default.secondary.response.2" = "Again!";
+"interaction.default.secondary.response.3" = "The kitty is staring at you";
+"interaction.default.secondary.prompt_before" = "Take out a toy";
+"interaction.default.secondary.prompt_after" = "The kitty jumps up";
+"interaction.default.empty_response" = "Meow";
+"interaction.default.fallback_name" = "Interact";
+
+"idle.default.1" = "I'm here with you, human :)";
+"idle.default.2" = "Don't forget to drink some water";
+"idle.default.3" = "Take a break and look outside";
+
+"health_guardian.title" = "DeskPet Health Guardian";
+"health_guardian.reminder.1" = "Stand up and stretch";
+"health_guardian.reminder.2" = "Look into the distance and rest your eyes";
+"health_guardian.reminder.3" = "Tighten your core for a quick reset";
+"health_guardian.reminder.4" = "Take a water break";
+"health_guardian.reminder.5" = "Grab a coffee to recharge";
+"health_guardian.reminder.6" = "Have some tea and relax";
+
+"redeem.invalid_format" = "Invalid redeem code format. Please enter a 6-character code.";
+"redeem.code_already_used" = "This redeem code has already been used on this Mac.";
+"redeem.code_list_unavailable" = "The redeem code file is unavailable. Please reinstall the app or contact the developer.";
+"redeem.invalid_code" = "Invalid redeem code. Please check it and try again.";
+
+"tab.assets" = "Assets";
+"tab.interactions" = "Interactions";
+"tab.health_guardian" = "Health Guardian";
+"tab.appearance" = "Display";
+"tab.settings_info" = "Settings / Info";
+"tab.loading" = "Loading";
+"tab.placeholder.description" = "Content loads after you open this page.";
+
+"asset.header.title" = "Assets";
+"asset.button.upload_webp" = "Upload WebP";
+"asset.button.upload_gif" = "Upload GIF";
+"asset.button.upload_mov" = "Upload MOV and remove background";
+"asset.hint.mov_limit" = "Please upload MOV videos no longer than 3 seconds";
+"asset.preview.label" = "Preview";
+"asset.upload.mov_label" = "Upload MOV";
+"asset.button.add_to_group" = "Add to pet group";
+"asset.pet_group" = "Pet Groups";
+"asset.pet_selected_prefix" = "Selected · %@";
+"asset.button.add_pet" = "Add Pet";
+"asset.empty" = "This pet has no assets yet. Please upload some.";
+"asset.kind.image.short" = "IMG";
+"asset.kind.video.short" = "VID";
+"asset.kind.animation.short" = "ANI";
+"asset.button.switch" = "Switch";
+"asset.button.switched" = "Active";
+"asset.button.switching" = "Switching...";
+"asset.button.delete" = "Delete";
+"asset.placeholder.missing" = "Missing";
+"asset.preview.animation" = "Animation Preview";
+"asset.preview.current" = "Currently Playing";
+"asset.preview.video" = "Video Preview";
+
+"interactions.header.title" = "Interactions";
+"interactions.button.add" = "Add Button";
+"interactions.auto_cycle" = "Auto-cycle interaction buttons";
+"interactions.auto_cycle_interval" = "Cycle interval";
+"interactions.empty" = "No interactions yet. Click “Add Button” in the top-right corner.";
+"interactions.button.edit" = "Edit";
+"interactions.button.done" = "Done";
+"interactions.response_copy" = "Responses";
+"interactions.response_hint" = "Separate with /";
+"interactions.prompt_after" = "Feedback message";
+"interactions.prompt_after_hint" = "Shown after interaction";
+"interactions.mode" = "Mode";
+"interactions.action_asset" = "Action asset";
+"interactions.action_group" = "Action";
+"interactions.no_switch_asset" = "Do not switch asset";
+"interactions.upload_local_asset" = "Upload local asset...";
+"interactions.voice" = "Voice";
+"interactions.voice_hint" = "Supports mp3/wav";
+"interactions.voice.none" = "Do not play sound";
+"interactions.voice.upload" = "Upload Voice";
+
+"appearance.pet_size" = "Pet size: %d px";
+"appearance.bubble_duration" = "Bubble duration: %.1f s";
+
+"health_guardian.page_title" = "Lock Screen Health Settings";
+"health_guardian.toggle" = "Hide desktop animation automatically after enabling";
+"health_guardian.enable" = "Enabled";
+"health_guardian.appearance_delay" = "Pet reappears after";
+"health_guardian.pet_size" = "Pet size";
+"health_guardian.forced_rest_duration" = "Forced rest duration";
+"health_guardian.rest_reminders" = "Rest reminders";
+"health_guardian.rest_reminders_hint" = "Separate with /";
+"health_guardian.note" = "Reminder: when the countdown ends, the pet reappears and shows the health reminder and timer";
+
+"idle.section_title" = "Idle Messages";
+"idle.button.add" = "Add Message";
+"idle.empty" = "No idle messages yet. Click “Add Message”.";
+"idle.button.disable" = "Disable";
+"idle.button.enable" = "Enable";
+
+"settings.title" = "Settings / Info";
+"settings.version.appstore" = "Version: DeskPet-%@ (%@)";
+"settings.version.direct" = "Version: DeskPet-DirectDMG-%@ (%@)";
+"settings.button.update" = "Upgrade to %@";
+"settings.menu.share" = "Share DeskPet with pet-loving friends";
+"settings.menu.rate" = "Leave a review for the developer";
+"settings.menu.contact" = "Contact the developer for custom pets";
+"settings.menu.help" = "Usage help and event notices";
+"settings.menu.support_agreement" = "User Support Agreement";
+"settings.menu.privacy_agreement" = "Privacy Agreement";
+"settings.share_text" = "DeskPet lets your cat, dog, or other beloved pet interact with you right on your desktop, anytime: https://apps.apple.com/app/id6768172671";
+"settings.share_alert_title" = "Share App";
+"settings.share_copied" = "Copied";
+"common.ok" = "OK";
+"common.cancel" = "Cancel";
+
+"contact.title" = "Contact the developer for custom pets";
+"contact.info" = "WeChat: xiaomaidedamai\nEmail: wangxiaoyue2026@hotmail.com";
+
+"upload.panel.mov.message" = "Please upload MOV videos no longer than 3 seconds. The app will convert them into transparent WebP animations";
+"upload.panel.mov.prompt" = "Upload Asset";
+"upload.status.preparing" = "Preparing upload: %@";
+"upload.status.converted_ready" = "Conversion complete: %@. Click “Add to pet group”";
+"upload.status.convert_failed_missing" = "Conversion failed: no usable asset generated";
+"upload.status.all_done" = "All items processed";
+"upload.status.waiting" = "Waiting for upload";
+"upload.status.no_pending_file" = "No converted file available to add";
+"upload.status.add_failed_missing" = "Add failed: converted file not found";
+
+"upload.panel.webp.message" = "Choose WebP video assets";
+"upload.panel.webp.prompt" = "Upload WebP";
+"upload.status.upload_complete_named" = "Upload complete: %@";
+"upload.status.upload_failed_named" = "Upload failed: %@";
+
+"upload.panel.gif.message" = "Choose GIF animation assets";
+"upload.panel.gif.prompt" = "Upload GIF";
+
+"pet.add.title" = "Add Pet";
+"pet.add.message" = "Enter the pet name";
+"pet.add.default_value" = "New Pet";
+"pet.select.title" = "Select Pet";
+"pet.select.message" = "Which pet should this uploaded asset belong to?";
+"pet.select.continue_upload" = "Continue Upload";
+
+"redeem.dialog.title" = "Unlock with Redeem Code";
+"redeem.dialog.message" = "This feature requires a redeem code.\n\nHow to purchase:\nAdd WeChat: xiaomaidedamai\nAfter payment, you will receive a redeem code to enter here.";
+"redeem.dialog.confirm" = "Redeem";
+"redeem.success.title" = "Redeem Successful";
+"redeem.success.message" = "Redeem successful";
+"redeem.failure.title" = "Redeem Failed";
+"redeem.failure.message" = "Redeem failed. Please enter the correct code.";
+"redeem.input.title" = "Please enter a 6-character redeem code";
+"redeem.input.placeholder" = "6 characters";
+
+"interaction.add.title" = "Add Interaction";
+"interaction.add.icon_description" = "Add Interaction";
+"interaction.add.confirm" = "Create";
+"interaction.add.placeholder" = "For example: Pet";
+"interaction.add.default_name" = "Pet";
+
+"voice.panel.message" = "Choose an mp3 or wav audio file";
+"action_asset.panel.message" = "Choose an action asset (webp/mp4)";
+
+"idle.add.title" = "Add Idle Message";
+"idle.add.message" = "Enter a random message for the current pet group";
+"idle.add.confirm" = "Add";
+"idle.add.placeholder" = "For example: Remember to drink water";
+
+"help.mov.title" = "MOV Preparation Guide";
+"help.mov.line.1" = "1. Record or generate a MOV clip";
+"help.mov.line.2" = "1) Prefer a solid or simple background on iPhone for easier background removal;";
+"help.mov.line.3" = "2) Use 1-2 pet photos to generate multiple videos no longer than 3 seconds;";
+"help.mov.line.4" = "🐱 Get the developer contact in Settings for custom support 🐶";
+"help.mov.line.5" = "2. Use CapCut smart cutout to remove the video background";
+"help.mov.line.6" = "1) Import the video into CapCut and trim each action clip to 3 seconds or less";
+"help.mov.line.7" = "2) Use Cutout > Smart Cutout, then fix errors with Custom Cutout if needed";
+"help.mov.line.8" = "3) Add a single white outline, width 4-8, with moderate transparency";
+"help.mov.line.9" = "4) Export as MOV > Apple ProRes 4444 and save";
+"help.mov.line.10" = "3. Click “Upload MOV and remove background”, then wait patiently for conversion and adding";
+
+"time.seconds" = "%d sec";
+"time.minutes" = "%d min";

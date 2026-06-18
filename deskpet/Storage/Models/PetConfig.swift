@@ -98,9 +98,9 @@ enum InteractionMode: String, Codable, CaseIterable, Identifiable {
     var title: String {
         switch self {
         case .textOnly:
-            "纯语言"
+            L10n.tr("interaction.mode.text_only")
         case .actionAsset:
-            "动作素材"
+            L10n.tr("interaction.mode.action_asset")
         }
     }
 }
@@ -243,7 +243,7 @@ struct AppearanceSettings: Codable, Equatable {
         var restReminders: [String]
 
         static let `default` = HealthGuardianSettings(
-            title: "桌宠健康官",
+            title: L10n.tr("health_guardian.title"),
             isEnabled: false,
             appearanceDelay: 30 * 60,
             petSize: 800,
@@ -251,14 +251,7 @@ struct AppearanceSettings: Codable, Equatable {
             restReminders: defaultRestReminders
         )
 
-        static let defaultRestReminders = [
-            "起身伸个懒腰",
-            "看风景注意护眼",
-            "提个肛有助拉撒",
-            "放个水有助吃喝",
-            "来杯咖啡醒脑",
-            "来杯茶放松心情"
-        ]
+        static let defaultRestReminders = L10n.defaultRestReminders
 
         private enum CodingKeys: String, CodingKey {
             case title
@@ -287,7 +280,7 @@ struct AppearanceSettings: Codable, Equatable {
 
         init(from decoder: Decoder) throws {
             let container = try decoder.container(keyedBy: CodingKeys.self)
-            title = try container.decodeIfPresent(String.self, forKey: .title) ?? "桌宠健康官"
+            title = try container.decodeIfPresent(String.self, forKey: .title) ?? L10n.tr("health_guardian.title")
             isEnabled = try container.decodeIfPresent(Bool.self, forKey: .isEnabled) ?? false
             appearanceDelay = try container.decodeIfPresent(Double.self, forKey: .appearanceDelay) ?? 30 * 60
             petSize = try container.decodeIfPresent(Double.self, forKey: .petSize) ?? 800
@@ -472,11 +465,9 @@ struct PetConfiguration: Codable, Equatable {
     }
 
     static func defaultIdleMessages(for petID: String) -> [IdleMessageConfig] {
-        [
-            IdleMessageConfig(id: UUID().uuidString, petID: petID, text: "主人，我在这里陪你：）", enabled: true),
-            IdleMessageConfig(id: UUID().uuidString, petID: petID, text: "记得多喝水，主人~", enabled: true),
-            IdleMessageConfig(id: UUID().uuidString, petID: petID, text: "休息一下，看看窗外~", enabled: true)
-        ]
+        L10n.defaultIdleMessages.map {
+            IdleMessageConfig(id: UUID().uuidString, petID: petID, text: $0, enabled: true)
+        }
     }
 
     static func defaultInteractionButtons(for petID: String) -> [InteractionButtonConfig] {
@@ -485,13 +476,13 @@ struct PetConfiguration: Codable, Equatable {
                 id: UUID().uuidString,
                 petID: petID,
                 emoji: "✋",
-                name: "摸摸",
-                responses: ["喵，好舒服", "再摸一下嘛", "呼噜呼噜"],
+                name: L10n.tr("interaction.default.primary.name"),
+                responses: L10n.defaultInteractionPrimaryResponses,
                 mode: .textOnly,
                 actionAssetID: nil,
                 actionDuration: 4,
-                promptBefore: "伸手摸摸猫猫",
-                promptAfter: "猫猫眯起了眼睛",
+                promptBefore: L10n.tr("interaction.default.primary.prompt_before"),
+                promptAfter: L10n.tr("interaction.default.primary.prompt_after"),
                 voiceAfter: "",
                 voiceAfterDisplayName: nil
             ),
@@ -499,13 +490,13 @@ struct PetConfiguration: Codable, Equatable {
                 id: UUID().uuidString,
                 petID: petID,
                 emoji: "🧶",
-                name: "逗它",
-                responses: ["抓到了！", "再来一次", "猫猫盯住了你"],
+                name: L10n.tr("interaction.default.secondary.name"),
+                responses: L10n.defaultInteractionSecondaryResponses,
                 mode: .textOnly,
                 actionAssetID: nil,
                 actionDuration: 4,
-                promptBefore: "拿出玩具",
-                promptAfter: "猫猫跳了起来",
+                promptBefore: L10n.tr("interaction.default.secondary.prompt_before"),
+                promptAfter: L10n.tr("interaction.default.secondary.prompt_after"),
                 voiceAfter: "",
                 voiceAfterDisplayName: nil
             )
@@ -527,11 +518,7 @@ struct PetConfiguration: Codable, Equatable {
         assets: [],
         interactionButtons: PetConfiguration.defaultInteractionButtons(for: "默认"),
         interactionCycleSettings: [PetConfiguration.defaultInteractionCycleSettings(for: "默认")],
-        idleMessages: [
-            IdleMessageConfig(id: UUID().uuidString, petID: "默认", text: "主人，我在这里陪你：）", enabled: true),
-            IdleMessageConfig(id: UUID().uuidString, petID: "默认", text: "记得多喝水，主人~", enabled: true),
-            IdleMessageConfig(id: UUID().uuidString, petID: "默认", text: "休息一下，看看窗外~", enabled: true)
-        ],
+        idleMessages: PetConfiguration.defaultIdleMessages(for: "默认"),
         appearance: .default,
         directDMGUnlocked: false,
         redeemedCodeHashes: []

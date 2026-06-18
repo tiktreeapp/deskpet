@@ -31,6 +31,7 @@ final class FloatingPetViewModel: ObservableObject {
     @Published var guardianCountdownText: String?
     @Published var isShowingInteractionButtons = false
     @Published var bounceTrigger = false
+    @Published private(set) var visibleInteractionButtons: [InteractionButtonConfig] = []
     var healthGuardianDidComplete: (() -> Void)?
 
     var petSize: CGFloat {
@@ -53,6 +54,7 @@ final class FloatingPetViewModel: ObservableObject {
     init(configuration: PetConfiguration) {
         self.configuration = configuration
         self.activeAsset = configuration.assets.first { $0.id == configuration.selectedAssetID }
+        self.visibleInteractionButtons = Self.interactionButtons(in: configuration)
         startIdleMessages()
         startAutoInteractionLoop()
         startHealthGuardianIfNeeded()
@@ -70,6 +72,7 @@ final class FloatingPetViewModel: ObservableObject {
     func apply(configuration: PetConfiguration) {
         let previousConfiguration = self.configuration
         self.configuration = configuration
+        visibleInteractionButtons = Self.interactionButtons(in: configuration)
         syncActiveAsset(with: configuration)
 
         if previousConfiguration.selectedPetID != configuration.selectedPetID ||
@@ -89,6 +92,7 @@ final class FloatingPetViewModel: ObservableObject {
 
     func selectAsset(_ asset: PetAsset, configuration: PetConfiguration) {
         self.configuration = configuration
+        visibleInteractionButtons = Self.interactionButtons(in: configuration)
         updateActiveAsset(asset, restartPlayback: true)
     }
 
@@ -113,7 +117,7 @@ final class FloatingPetViewModel: ObservableObject {
         }
 
         bounce()
-        showBubble(randomText(from: ["喵？", "你点到猫猫啦", "今天也辛苦啦"]))
+        showBubble(randomText(from: L10n.defaultTapMessages))
     }
 
     func performInteraction(_ interaction: InteractionButtonConfig) {
@@ -155,7 +159,7 @@ final class FloatingPetViewModel: ObservableObject {
     }
 
     func performInteraction(id: String) {
-        guard let latest = configuration.interactionButtons.first(where: { $0.id == id }) else {
+        guard let latest = visibleInteractionButtons.first(where: { $0.id == id }) else {
             return
         }
         performInteraction(latest)
@@ -202,8 +206,11 @@ final class FloatingPetViewModel: ObservableObject {
     }
 
     private func currentInteractionButtons() -> [InteractionButtonConfig] {
-        let selectedPetID = configuration.selectedPetID
-        let petSpecificButtons = configuration.interactionButtons(for: selectedPetID)
+        visibleInteractionButtons
+    }
+
+    private static func interactionButtons(in configuration: PetConfiguration) -> [InteractionButtonConfig] {
+        let petSpecificButtons = configuration.interactionButtons(for: configuration.selectedPetID)
         if !petSpecificButtons.isEmpty {
             return petSpecificButtons
         }
@@ -298,7 +305,9 @@ final class FloatingPetViewModel: ObservableObject {
         let reminders = configuration.appearance.healthGuardian.restReminders.filter {
             !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
         }
-        guardianReminderText = reminders.randomElement() ?? AppearanceSettings.HealthGuardianSettings.defaultRestReminders.randomElement() ?? "起身伸个懒腰"
+        guardianReminderText = reminders.randomElement()
+            ?? AppearanceSettings.HealthGuardianSettings.defaultRestReminders.randomElement()
+            ?? L10n.tr("health_guardian.reminder.1")
         startForcedRestCountdown(duration: configuration.appearance.healthGuardian.forcedRestDuration)
     }
 

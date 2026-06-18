@@ -1,0 +1,265 @@
+"pet.default.name" = "默认";
+
+"floating.tap_fallback.1" = "喵？";
+"floating.tap_fallback.2" = "你点到猫猫啦";
+"floating.tap_fallback.3" = "今天也辛苦啦";
+"floating.settings" = "设置";
+"floating.quit" = "退出";
+"floating.countdown.icon" = "倒计时";
+
+"window.control_panel.title" = "DeskPet 控制面板";
+
+"menu.about" = "关于 %@";
+"menu.show_control_panel" = "显示控制面板";
+"menu.hide_app" = "隐藏 %@";
+"menu.hide_others" = "隐藏其他";
+"menu.show_all" = "全部显示";
+"menu.quit_app" = "退出 %@";
+"menu.file" = "文件";
+"menu.assets" = "素材管理";
+"menu.interactions" = "交互设置";
+"menu.health_guardian" = "桌宠健康官";
+"menu.appearance" = "外观设置";
+"menu.close_window" = "关闭窗口";
+"menu.edit" = "编辑";
+"menu.undo" = "撤销";
+"menu.redo" = "重做";
+"menu.cut" = "剪切";
+"menu.copy" = "复制";
+"menu.paste" = "粘贴";
+"menu.select_all" = "全选";
+"menu.view" = "显示";
+"menu.pet_size" = "宠物大小";
+"menu.enter_full_screen" = "进入全屏幕";
+"menu.window" = "窗口";
+"menu.minimize" = "最小化";
+"menu.zoom" = "缩放";
+"menu.bring_all_to_front" = "全部前置";
+"menu.help" = "帮助";
+"menu.app_help" = "%@ 帮助";
+
+"error.asset.unsupported_format" = "仅支持 mov 格式";
+"error.asset.invalid_duration" = "视频时长无效";
+"error.asset.too_long" = "视频超过3秒，请裁剪后重试";
+"error.asset.missing_video_track" = "未检测到视频轨道";
+"error.asset.webp_encoder_unavailable" = "当前系统不支持 WebP 编码";
+"error.asset.ffmpeg_failed" = "ffmpeg 转换失败：%@";
+"error.asset.webp_tool_unavailable" = "当前系统不支持 WebP 写入，已禁止使用外部工具链";
+"error.asset.frame_extraction_failed" = "抽帧失败：%@";
+"error.asset.frame_reason.no_frames_generated" = "未生成帧图";
+"error.asset.frame_reason.no_frames_extracted" = "未成功提取到任何帧";
+"error.asset.coreml_matting_failed" = "CoreML 抠图失败：%@";
+"error.asset.animated_output_required" = "转换结果只有单帧，请重试或检查输入视频";
+"error.asset.destination_create_failed" = "创建 WebP 输出失败";
+"error.asset.reader_add_output_failed" = "视频读取器初始化失败";
+"error.asset.reader_start_failed" = "读取启动失败：%@";
+"error.asset.reader_failed" = "读取失败：%@";
+"error.asset.finalize_failed" = "写入 WebP 失败";
+"error.asset.ffmpeg_unavailable" = "系统未找到 ffmpeg";
+"error.config_save_failed" = "配置保存失败";
+"error.asset_upload_failed" = "素材上传失败：%@";
+"error.asset_add_failed" = "添加素材失败";
+"error.voice_upload_failed" = "语音上传失败";
+
+"progress.unsupported_format" = "不支持的格式";
+"progress.uploading" = "上传中…";
+"progress.mov_processing_start" = "上传完成，开始 CoreML 抠图与转换…";
+"progress.mov_processing_percent" = "CoreML 抠图转换中… %d%%";
+"progress.upload_complete" = "上传完成";
+"progress.asset_added" = "已添加到素材列表";
+"progress.processing_failed" = "处理失败：%@";
+"progress.animation_conversion_start" = "上传完成，开始转换动画…";
+"progress.animation_conversion_percent" = "转换动画中… %d%%";
+"progress.animation_conversion_complete" = "转换完成（%@）";
+"progress.animation_conversion_failed" = "转换失败：%@";
+
+"app.new_pet.default_name" = "新宠物";
+
+"interaction.mode.text_only" = "纯语言";
+"interaction.mode.action_asset" = "动作素材";
+"interaction.default.primary.name" = "摸摸";
+"interaction.default.primary.response.1" = "喵，好舒服";
+"interaction.default.primary.response.2" = "再摸一下嘛";
+"interaction.default.primary.response.3" = "呼噜呼噜";
+"interaction.default.primary.prompt_before" = "伸手摸摸猫猫";
+"interaction.default.primary.prompt_after" = "猫猫眯起了眼睛";
+"interaction.default.secondary.name" = "逗它";
+"interaction.default.secondary.response.1" = "抓到了！";
+"interaction.default.secondary.response.2" = "再来一次";
+"interaction.default.secondary.response.3" = "猫猫盯住了你";
+"interaction.default.secondary.prompt_before" = "拿出玩具";
+"interaction.default.secondary.prompt_after" = "猫猫跳了起来";
+"interaction.default.empty_response" = "喵";
+"interaction.default.fallback_name" = "互动";
+
+"idle.default.1" = "主人，我在这里陪你：）";
+"idle.default.2" = "记得多喝水，主人~";
+"idle.default.3" = "休息一下，看看窗外~";
+
+"health_guardian.title" = "桌宠健康官";
+"health_guardian.reminder.1" = "起身伸个懒腰";
+"health_guardian.reminder.2" = "看风景注意护眼";
+"health_guardian.reminder.3" = "提个肛有助拉撒";
+"health_guardian.reminder.4" = "放个水有助吃喝";
+"health_guardian.reminder.5" = "来杯咖啡醒脑";
+"health_guardian.reminder.6" = "来杯茶放松心情";
+
+"redeem.invalid_format" = "兑换码格式不正确，请输入 6 位兑换码。";
+"redeem.code_already_used" = "该兑换码已在本机使用过。";
+"redeem.code_list_unavailable" = "兑换码文件不可用，请重新安装或联系开发者。";
+"redeem.invalid_code" = "兑换码无效，请检查后重新输入。";
+
+"tab.assets" = "素材管理";
+"tab.interactions" = "交互设置";
+"tab.health_guardian" = "桌宠健康官";
+"tab.appearance" = "外观设置";
+"tab.settings_info" = "设置/信息";
+"tab.loading" = "加载中";
+"tab.placeholder.description" = "选择该页面后加载内容。";
+
+"asset.header.title" = "素材管理";
+"asset.button.upload_webp" = "上传 webp 视频";
+"asset.button.upload_gif" = "上传 Gif 素材";
+"asset.button.upload_mov" = "上传 mov 并抠除背景";
+"asset.hint.mov_limit" = "请上传不超过3秒的 mov 格式视频";
+"asset.preview.label" = "预览";
+"asset.upload.mov_label" = "上传 mov";
+"asset.button.add_to_group" = "添加到宠物分组";
+"asset.pet_group" = "宠物分组";
+"asset.pet_selected_prefix" = "已选·%@";
+"asset.button.add_pet" = "添加宠物";
+"asset.empty" = "该宠物下暂无素材，请上传素材。";
+"asset.kind.image.short" = "图";
+"asset.kind.video.short" = "影";
+"asset.kind.animation.short" = "动";
+"asset.button.switch" = "切换";
+"asset.button.switched" = "已切换";
+"asset.button.switching" = "切换中...";
+"asset.button.delete" = "删除";
+"asset.placeholder.missing" = "缺失";
+"asset.preview.animation" = "动画预览";
+"asset.preview.current" = "当前播放";
+"asset.preview.video" = "视频预览";
+
+"interactions.header.title" = "交互设置";
+"interactions.button.add" = "新增按钮";
+"interactions.auto_cycle" = "交互按钮自动轮播";
+"interactions.auto_cycle_interval" = "轮播间隔";
+"interactions.empty" = "暂无交互动作，请点击右上角“新增按钮”创建。";
+"interactions.button.edit" = "编辑";
+"interactions.button.done" = "完成";
+"interactions.response_copy" = "回应文案";
+"interactions.response_hint" = "用 / 分隔";
+"interactions.prompt_after" = "反馈消息";
+"interactions.prompt_after_hint" = "互动后显示";
+"interactions.mode" = "模式";
+"interactions.action_asset" = "动作素材";
+"interactions.action_group" = "　动作";
+"interactions.no_switch_asset" = "不切换素材";
+"interactions.upload_local_asset" = "上传本地素材...";
+"interactions.voice" = "声音";
+"interactions.voice_hint" = "支持 mp3/wav";
+"interactions.voice.none" = "不播放声音";
+"interactions.voice.upload" = "上传语音";
+
+"appearance.pet_size" = "宠物尺寸：%d px";
+"appearance.bubble_duration" = "气泡显示时长：%.1f 秒";
+
+"health_guardian.page_title" = "锁屏健康设置";
+"health_guardian.toggle" = "打开后桌面动画自动消失";
+"health_guardian.enable" = "是否打开";
+"health_guardian.appearance_delay" = "桌宠出现倒计时";
+"health_guardian.pet_size" = "桌宠尺寸";
+"health_guardian.forced_rest_duration" = "强制休息时间";
+"health_guardian.rest_reminders" = "休息提醒";
+"health_guardian.rest_reminders_hint" = "用 / 分割";
+"health_guardian.note" = "提醒：倒计时结束，桌宠重新出现，并显示健康提醒和倒计时";
+
+"idle.section_title" = "闲置消息";
+"idle.button.add" = "新增消息";
+"idle.empty" = "暂无闲置消息，请点击“新增消息”。";
+"idle.button.disable" = "停用";
+"idle.button.enable" = "启用";
+
+"settings.title" = "设置/信息";
+"settings.version.appstore" = "软件版本：DeskPet-%@ (%@)";
+"settings.version.direct" = "软件版本：DeskPet-DirectDMG-%@ (%@)";
+"settings.button.update" = "升级到 %@";
+"settings.menu.share" = "分享软件给喜欢宠物的朋友";
+"settings.menu.rate" = "好评鼓励开发者";
+"settings.menu.contact" = "联系开发者定制宠物";
+"settings.menu.help" = "软件使用帮助和活动通知";
+"settings.menu.support_agreement" = "用户支持协议";
+"settings.menu.privacy_agreement" = "用户隐私协议";
+"settings.share_text" = "DeskPet，让你的猫咪/狗狗等爱宠在电脑桌面随时与你互动，https://apps.apple.com/app/id6768172671";
+"settings.share_alert_title" = "分享软件";
+"settings.share_copied" = "已复制";
+"common.ok" = "确定";
+"common.cancel" = "取消";
+
+"contact.title" = "联系开发者定制宠物";
+"contact.info" = "微信：xiaomaidedamai\n邮箱：wangxiaoyue2026@hotmail.com";
+
+"upload.panel.mov.message" = "请上传不超过3秒的 mov 格式视频，系统将转换为透明 webp 动画";
+"upload.panel.mov.prompt" = "上传素材";
+"upload.status.preparing" = "准备上传：%@";
+"upload.status.converted_ready" = "转换完成：%@，请点击“添加到宠物分组”";
+"upload.status.convert_failed_missing" = "转换失败：未生成可用素材";
+"upload.status.all_done" = "全部处理完成";
+"upload.status.waiting" = "等待上传";
+"upload.status.no_pending_file" = "未检测到可添加的转换文件";
+"upload.status.add_failed_missing" = "添加失败：转换文件不存在";
+
+"upload.panel.webp.message" = "请选择 webp 视频素材";
+"upload.panel.webp.prompt" = "上传 webp";
+"upload.status.upload_complete_named" = "上传完成：%@";
+"upload.status.upload_failed_named" = "上传失败：%@";
+
+"upload.panel.gif.message" = "请选择 GIF 动画素材";
+"upload.panel.gif.prompt" = "上传 GIF";
+
+"pet.add.title" = "添加宠物";
+"pet.add.message" = "请输入宠物名称";
+"pet.add.default_value" = "新宠物";
+"pet.select.title" = "选择宠物";
+"pet.select.message" = "上传素材归属哪个宠物？";
+"pet.select.continue_upload" = "继续上传";
+
+"redeem.dialog.title" = "兑换码解锁";
+"redeem.dialog.message" = "该功能需要兑换码解锁。\n\n如何购买：\n添加微信：xiaomaidedamai\n付款成功发放兑换码，输入后完成兑换。";
+"redeem.dialog.confirm" = "兑换";
+"redeem.success.title" = "兑换成功";
+"redeem.success.message" = "兑换成功";
+"redeem.failure.title" = "兑换失败";
+"redeem.failure.message" = "兑换失败，请输入准确兑换码。";
+"redeem.input.title" = "请输入 6 位字符兑换码";
+"redeem.input.placeholder" = "6位字符";
+
+"interaction.add.title" = "新增交互";
+"interaction.add.icon_description" = "新增交互";
+"interaction.add.confirm" = "创建";
+"interaction.add.placeholder" = "例如：摸摸";
+"interaction.add.default_name" = "摸摸";
+
+"voice.panel.message" = "请选择 mp3 或 wav 音频文件";
+"action_asset.panel.message" = "请选择动作素材（webp/mp4）";
+
+"idle.add.title" = "新增闲置消息";
+"idle.add.message" = "请输入当前宠物分组的随机消息文本";
+"idle.add.confirm" = "添加";
+"idle.add.placeholder" = "例如：记得喝水哦";
+
+"help.mov.title" = "mov 视频准备帮助";
+"help.mov.line.1" = "1、mov 视频拍摄或 AI 生成";
+"help.mov.line.2" = "1）iPhone 拍摄优先纯色或简单背景，方便抠除背景；";
+"help.mov.line.3" = "2）通过 1-2 张宠物照片，AI 生成多个 <=3 秒视频；";
+"help.mov.line.4" = "🐱 设置中获取开发者联系方式支持定制 🐶";
+"help.mov.line.5" = "2、使用剪映智能抠除视频背景";
+"help.mov.line.6" = "1）导入视频到剪映，剪辑每个动作视频 <=3 秒";
+"help.mov.line.7" = "2）抠像--智能抠像，抠得不准可通过自定义抠像弥补";
+"help.mov.line.8" = "3）抠像描边--单层描边，白色，宽度 4-8，适当透明度";
+"help.mov.line.9" = "4）导出--mov--视频编码/Apple ProRes4444--保存";
+"help.mov.line.10" = "3、“上传 mov 并抠除背景”，耐心等待转换、添加";
+
+"time.seconds" = "%d秒";
+"time.minutes" = "%d分钟";

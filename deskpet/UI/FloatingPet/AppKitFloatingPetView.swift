@@ -21,8 +21,8 @@ final class AppKitFloatingPetView: NSView {
     private let countdownIconView = NSImageView()
     private let countdownLabel = NSTextField(labelWithString: "")
     private let buttonStack = NSStackView()
-    private let settingsButton = FloatingActionButton(title: "设置", target: nil, action: nil)
-    private let quitButton = FloatingActionButton(title: "退出", target: nil, action: nil)
+    private let settingsButton = FloatingActionButton(title: L10n.tr("floating.settings"), target: nil, action: nil)
+    private let quitButton = FloatingActionButton(title: L10n.tr("floating.quit"), target: nil, action: nil)
     private var cancellables = Set<AnyCancellable>()
     private let resolver = PetAssetResolver()
     private var loadedMediaURL: URL?
@@ -158,7 +158,7 @@ final class AppKitFloatingPetView: NSView {
         countdownLabel.alignment = .center
         countdownLabel.translatesAutoresizingMaskIntoConstraints = false
 
-        countdownIconView.image = NSImage(systemSymbolName: "timer", accessibilityDescription: "倒计时")
+        countdownIconView.image = NSImage(systemSymbolName: "timer", accessibilityDescription: L10n.tr("floating.countdown.icon"))
         countdownIconView.contentTintColor = NSColor.black.withAlphaComponent(0.86)
         countdownIconView.imageScaling = .scaleProportionallyUpOrDown
         countdownIconView.translatesAutoresizingMaskIntoConstraints = false
@@ -205,8 +205,8 @@ final class AppKitFloatingPetView: NSView {
         settingsButton.imageHugsTitle = true
         settingsButton.alignment = .center
         settingsButton.contentTintColor = .labelColor
-        settingsButton.title = "设置"
-        settingsButton.image = NSImage(systemSymbolName: "pawprint.circle", accessibilityDescription: "设置")
+        settingsButton.title = L10n.tr("floating.settings")
+        settingsButton.image = NSImage(systemSymbolName: "pawprint.circle", accessibilityDescription: L10n.tr("floating.settings"))
         applyFloatingButtonStyle(settingsButton)
         settingsButton.isHidden = true
         addSubview(settingsButton)
@@ -217,8 +217,8 @@ final class AppKitFloatingPetView: NSView {
         quitButton.imageHugsTitle = true
         quitButton.alignment = .center
         quitButton.contentTintColor = .labelColor
-        quitButton.title = "退出"
-        quitButton.image = NSImage(systemSymbolName: "xmark.circle", accessibilityDescription: "退出")
+        quitButton.title = L10n.tr("floating.quit")
+        quitButton.image = NSImage(systemSymbolName: "xmark.circle", accessibilityDescription: L10n.tr("floating.quit"))
         applyFloatingButtonStyle(quitButton)
         quitButton.isHidden = true
         addSubview(quitButton)
@@ -227,7 +227,14 @@ final class AppKitFloatingPetView: NSView {
     private func bindViewModel() {
         viewModel.$configuration
             .sink { [weak self] _ in
-                self?.rebuildInteractionButtons()
+                self?.refreshLayout()
+                self?.prewarmPrimaryAssets(includeInteractionAssets: true)
+            }
+            .store(in: &cancellables)
+
+        viewModel.$visibleInteractionButtons
+            .sink { [weak self] buttons in
+                self?.rebuildInteractionButtons(with: buttons)
                 self?.refreshLayout()
                 self?.prewarmPrimaryAssets(includeInteractionAssets: true)
             }
@@ -275,13 +282,13 @@ final class AppKitFloatingPetView: NSView {
             .store(in: &cancellables)
     }
 
-    private func rebuildInteractionButtons() {
+    private func rebuildInteractionButtons(with buttons: [InteractionButtonConfig]? = nil) {
         buttonStack.arrangedSubviews.forEach {
             buttonStack.removeArrangedSubview($0)
             $0.removeFromSuperview()
         }
 
-        for item in visibleInteractionButtons() {
+        for item in buttons ?? visibleInteractionButtons() {
             let button = InteractionActionButton(interactionID: item.id, title: interactionTitle(for: item))
             button.target = self
             button.action = #selector(runInteraction(_:))
@@ -304,7 +311,7 @@ final class AppKitFloatingPetView: NSView {
     }
 
     private func visibleInteractionButtons() -> [InteractionButtonConfig] {
-        viewModel.configuration.interactionButtons(for: viewModel.configuration.selectedPetID)
+        viewModel.visibleInteractionButtons
     }
 
     private func prewarmPrimaryAssets(includeInteractionAssets: Bool = false) {
@@ -414,11 +421,12 @@ final class AppKitFloatingPetView: NSView {
         quitButton.frame = CGRect(x: settingsX, y: settingsY + settingsHeight + 8, width: Self.floatingButtonWidth, height: settingsHeight)
 
         let bubbleMaxWidth: CGFloat
+        let availableWidth = max(0, bounds.width - 32)
+        let screenWidth = window?.screen?.visibleFrame.width ?? NSScreen.main?.visibleFrame.width ?? 1440
         if latestGuardianReminderText != nil {
-            let screenWidth = window?.screen?.visibleFrame.width ?? NSScreen.main?.visibleFrame.width ?? 1440
-            bubbleMaxWidth = min(560, max(260, min(bounds.width - 32, screenWidth - 80)))
+            bubbleMaxWidth = min(560, max(260, min(availableWidth, screenWidth - 80)))
         } else {
-            bubbleMaxWidth = min(320, max(180, petSize + 40))
+            bubbleMaxWidth = min(420, max(220, min(availableWidth, screenWidth - 80)))
         }
         let countdownSize = measuredCountdownSize()
         var bubbleSize = measuredBubbleSize(maxWidth: bubbleMaxWidth)
@@ -464,8 +472,9 @@ final class AppKitFloatingPetView: NSView {
 
         let attributes: [NSAttributedString.Key: Any] = [.font: bubbleLabel.font as Any]
         let singleLineWidth = ceil((bubbleLabel.stringValue as NSString).size(withAttributes: attributes).width)
-        let horizontalPadding: CGFloat = 36
-        let constrainedTextWidth = min(maxWidth - horizontalPadding, max(80, singleLineWidth))
+        let horizontalPadding: CGFloat = 44
+        let measurementSlack: CGFloat = 18
+        let constrainedTextWidth = min(maxWidth - horizontalPadding, max(100, singleLineWidth + measurementSlack))
         let rect = (bubbleLabel.stringValue as NSString).boundingRect(
             with: NSSize(width: constrainedTextWidth, height: .greatestFiniteMagnitude),
             options: [.usesLineFragmentOrigin, .usesFontLeading],
@@ -474,7 +483,7 @@ final class AppKitFloatingPetView: NSView {
         let textWidth = ceil(rect.width)
         let textHeight = ceil(rect.height)
         return NSSize(
-            width: min(maxWidth, max(96, textWidth + horizontalPadding)),
+            width: min(maxWidth, max(120, textWidth + horizontalPadding + measurementSlack)),
             height: min(110, max(42, textHeight + 16))
         )
     }
@@ -525,7 +534,7 @@ final class AppKitFloatingPetView: NSView {
         ]
         let text = NSString(string: label)
         let textSize = text.size(withAttributes: textAttributes)
-        if label == "预览" {
+        if label == L10n.tr("asset.preview.label") {
             let emoji = NSString(string: ["🐱", "🐶", "🧸"].randomElement() ?? "🐱")
             let emojiAttributes: [NSAttributedString.Key: Any] = [
                 .font: NSFont.systemFont(ofSize: 56, weight: .regular)
@@ -699,6 +708,7 @@ final class PetMediaPlaybackView: NSView {
     private var imageLoadTask: Task<Void, Never>?
     private var activeLoadToken = UUID()
     private var hasRenderedMedia = false
+    private var currentMediaSize: CGSize?
     private let transitionDuration: CFTimeInterval = 0.5
 
     private static var frameCache: [FrameCacheKey: [Frame]] = [:]
@@ -733,8 +743,7 @@ final class PetMediaPlaybackView: NSView {
 
     override func layout() {
         super.layout()
-        imageLayer.frame = bounds
-        playerLayer?.frame = bounds
+        updateMediaLayerFrames()
     }
 
     override func hitTest(_ point: NSPoint) -> NSView? {
@@ -785,7 +794,10 @@ final class PetMediaPlaybackView: NSView {
     func showPlaceholder(label: String) {
         imageLoadTask?.cancel()
         stopPlayback()
-        imageLayer.contents = Self.placeholderImage(label: label)
+        let image = Self.placeholderImage(label: label)
+        imageLayer.contents = image
+        currentMediaSize = image.map(Self.cgImageSize(from:))
+        updateMediaLayerFrames()
         fadeInImageLayer()
         hasRenderedMedia = true
     }
@@ -795,13 +807,22 @@ final class PetMediaPlaybackView: NSView {
 
         switch fileExtension {
         case "webp":
-            imageLayer.contents = Self.firstImage(from: url, maxPixelSize: animationMaxPixelSize()) ?? Self.placeholderImage(label: "WEBP")
+            let image = Self.firstImage(from: url, maxPixelSize: animationMaxPixelSize()) ?? Self.placeholderImage(label: "WEBP")
+            imageLayer.contents = image
+            currentMediaSize = image.map(Self.cgImageSize(from:))
+            updateMediaLayerFrames()
         case "gif":
-            imageLayer.contents = Self.firstImage(from: url, maxPixelSize: animationMaxPixelSize()) ?? Self.placeholderImage(label: "GIF")
+            let image = Self.firstImage(from: url, maxPixelSize: animationMaxPixelSize()) ?? Self.placeholderImage(label: "GIF")
+            imageLayer.contents = image
+            currentMediaSize = image.map(Self.cgImageSize(from:))
+            updateMediaLayerFrames()
         case "webm", "mp4", "mov":
             loadVideoThumbnail(url: url, label: fileExtension.uppercased())
         default:
-            imageLayer.contents = Self.placeholderImage(label: fileExtension.uppercased())
+            let image = Self.placeholderImage(label: fileExtension.uppercased())
+            imageLayer.contents = image
+            currentMediaSize = image.map(Self.cgImageSize(from:))
+            updateMediaLayerFrames()
         }
     }
 
@@ -832,6 +853,8 @@ final class PetMediaPlaybackView: NSView {
 
         imageLayer.opacity = 0
         imageLayer.contents = loadedFrames[0].image
+        currentMediaSize = Self.cgImageSize(from: loadedFrames[0].image)
+        updateMediaLayerFrames()
         fadeInImageLayer()
         hasRenderedMedia = true
 
@@ -845,7 +868,11 @@ final class PetMediaPlaybackView: NSView {
     private func loadVideo(url: URL) {
         imageLayer.contents = nil
 
-        let playerItem = AVPlayerItem(url: url)
+        let asset = AVURLAsset(url: url)
+        currentMediaSize = Self.videoPresentationSize(for: asset)
+        updateMediaLayerFrames()
+
+        let playerItem = AVPlayerItem(asset: asset)
         let player = AVPlayer(playerItem: playerItem)
         player.actionAtItemEnd = .none
         imageLayer.contents = nil
@@ -853,18 +880,20 @@ final class PetMediaPlaybackView: NSView {
         let layer = AVPlayerLayer(player: player)
         layer.videoGravity = .resizeAspect
         layer.backgroundColor = NSColor.clear.cgColor
-        layer.frame = bounds
         layer.opacity = 0
 
         self.player = player
         self.playerLayer = layer
         self.layer?.addSublayer(layer)
+        updateMediaLayerFrames()
 
         statusObserver = playerItem.observe(\.status, options: [.new]) { [weak self] item, _ in
             Task { @MainActor in
                 guard let self else { return }
                 switch item.status {
                 case .readyToPlay:
+                    self.currentMediaSize = Self.videoPresentationSize(for: asset)
+                    self.updateMediaLayerFrames()
                     self.imageLayer.contents = nil
                     self.fadeInPlayerLayer()
                     self.hasRenderedMedia = true
@@ -901,12 +930,43 @@ final class PetMediaPlaybackView: NSView {
         if #available(macOS 13.0, *) {
             generator.generateCGImageAsynchronously(for: .zero) { [weak self] image, _, _ in
                 Task { @MainActor in
+                    self?.currentMediaSize = image.map(Self.cgImageSize(from:))
                     self?.imageLayer.contents = image
+                    self?.updateMediaLayerFrames()
                 }
             }
         } else {
-            imageLayer.contents = Self.copyVideoThumbnail(generator: generator)
+            let image = Self.copyVideoThumbnail(generator: generator)
+            imageLayer.contents = image
+            currentMediaSize = image.map(Self.cgImageSize(from:))
+            updateMediaLayerFrames()
         }
+    }
+
+    private func updateMediaLayerFrames() {
+        let frame = bottomAlignedAspectFrame(for: currentMediaSize, in: bounds)
+        imageLayer.frame = frame
+        playerLayer?.frame = frame
+    }
+
+    private func bottomAlignedAspectFrame(for mediaSize: CGSize?, in bounds: CGRect) -> CGRect {
+        guard let mediaSize,
+              mediaSize.width > 0,
+              mediaSize.height > 0,
+              bounds.width > 0,
+              bounds.height > 0 else {
+            return bounds
+        }
+
+        let scale = min(bounds.width / mediaSize.width, bounds.height / mediaSize.height)
+        let width = mediaSize.width * scale
+        let height = mediaSize.height * scale
+        return CGRect(
+            x: bounds.midX - width / 2,
+            y: bounds.maxY - height,
+            width: width,
+            height: height
+        )
     }
 
     private func animate(frames: [Frame]) {
@@ -1107,6 +1167,18 @@ final class PetMediaPlaybackView: NSView {
         let image = AppKitFloatingPetView.videoPlaceholderImage(label: label)
         var proposedRect = NSRect(origin: .zero, size: image.size)
         return image.cgImage(forProposedRect: &proposedRect, context: nil as NSGraphicsContext?, hints: nil)
+    }
+
+    private static func cgImageSize(from image: CGImage) -> CGSize {
+        return CGSize(width: image.width, height: image.height)
+    }
+
+    private static func videoPresentationSize(for asset: AVAsset) -> CGSize? {
+        guard let track = asset.tracks(withMediaType: .video).first else {
+            return nil
+        }
+        let transformedSize = track.naturalSize.applying(track.preferredTransform)
+        return CGSize(width: abs(transformedSize.width), height: abs(transformedSize.height))
     }
 }
 

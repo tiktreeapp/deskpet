@@ -97,36 +97,36 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let appMenuItem = NSMenuItem()
         let appMenu = NSMenu(title: appName)
         appMenu.addItem(
-            withTitle: "关于 \(appName)",
+            withTitle: L10n.format("menu.about", arguments: [appName]),
             action: #selector(NSApplication.orderFrontStandardAboutPanel(_:)),
             keyEquivalent: ""
         )
         appMenu.addItem(NSMenuItem.separator())
         appMenu.addItem(
-            withTitle: "显示控制面板",
+            withTitle: L10n.tr("menu.show_control_panel"),
             action: #selector(showControlPanelFromMenu(_:)),
             keyEquivalent: ","
         ).target = self
         appMenu.addItem(NSMenuItem.separator())
         appMenu.addItem(
-            withTitle: "隐藏 \(appName)",
+            withTitle: L10n.format("menu.hide_app", arguments: [appName]),
             action: #selector(NSApplication.hide(_:)),
             keyEquivalent: "h"
         )
         let hideOthers = appMenu.addItem(
-            withTitle: "隐藏其他",
+            withTitle: L10n.tr("menu.hide_others"),
             action: #selector(NSApplication.hideOtherApplications(_:)),
             keyEquivalent: "h"
         )
         hideOthers.keyEquivalentModifierMask = [.command, .option]
         appMenu.addItem(
-            withTitle: "全部显示",
+            withTitle: L10n.tr("menu.show_all"),
             action: #selector(NSApplication.unhideAllApplications(_:)),
             keyEquivalent: ""
         )
         appMenu.addItem(NSMenuItem.separator())
         appMenu.addItem(
-            withTitle: "退出 \(appName)",
+            withTitle: L10n.format("menu.quit_app", arguments: [appName]),
             action: #selector(NSApplication.terminate(_:)),
             keyEquivalent: "q"
         )
@@ -134,30 +134,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         mainMenu.addItem(appMenuItem)
 
         let fileMenuItem = NSMenuItem()
-        let fileMenu = NSMenu(title: "文件")
+        let fileMenu = NSMenu(title: L10n.tr("menu.file"))
         fileMenu.addItem(
-            withTitle: "素材管理",
+            withTitle: L10n.tr("menu.assets"),
             action: #selector(showAssetsSectionFromMenu(_:)),
             keyEquivalent: "1"
         ).target = self
         fileMenu.addItem(
-            withTitle: "交互设置",
+            withTitle: L10n.tr("menu.interactions"),
             action: #selector(showInteractionsSectionFromMenu(_:)),
             keyEquivalent: "2"
         ).target = self
         fileMenu.addItem(
-            withTitle: "桌宠健康官",
+            withTitle: L10n.tr("menu.health_guardian"),
             action: #selector(showHealthGuardianSectionFromMenu(_:)),
             keyEquivalent: "3"
         ).target = self
         fileMenu.addItem(
-            withTitle: "外观设置",
+            withTitle: L10n.tr("menu.appearance"),
             action: #selector(showAppearanceSectionFromMenu(_:)),
             keyEquivalent: "4"
         ).target = self
         fileMenu.addItem(NSMenuItem.separator())
         fileMenu.addItem(
-            withTitle: "关闭窗口",
+            withTitle: L10n.tr("menu.close_window"),
             action: #selector(NSWindow.performClose(_:)),
             keyEquivalent: "w"
         )
@@ -165,21 +165,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         mainMenu.addItem(fileMenuItem)
 
         let editMenuItem = NSMenuItem()
-        let editMenu = NSMenu(title: "编辑")
-        editMenu.addItem(withTitle: "撤销", action: Selector(("undo:")), keyEquivalent: "z")
-        editMenu.addItem(withTitle: "重做", action: Selector(("redo:")), keyEquivalent: "Z")
+        let editMenu = NSMenu(title: L10n.tr("menu.edit"))
+        editMenu.addItem(withTitle: L10n.tr("menu.undo"), action: Selector(("undo:")), keyEquivalent: "z")
+        editMenu.addItem(withTitle: L10n.tr("menu.redo"), action: Selector(("redo:")), keyEquivalent: "Z")
         editMenu.addItem(NSMenuItem.separator())
-        editMenu.addItem(withTitle: "剪切", action: #selector(NSText.cut(_:)), keyEquivalent: "x")
-        editMenu.addItem(withTitle: "复制", action: #selector(NSText.copy(_:)), keyEquivalent: "c")
-        editMenu.addItem(withTitle: "粘贴", action: #selector(NSText.paste(_:)), keyEquivalent: "v")
-        editMenu.addItem(withTitle: "全选", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
+        editMenu.addItem(withTitle: L10n.tr("menu.cut"), action: #selector(NSText.cut(_:)), keyEquivalent: "x")
+        editMenu.addItem(withTitle: L10n.tr("menu.copy"), action: #selector(NSText.copy(_:)), keyEquivalent: "c")
+        editMenu.addItem(withTitle: L10n.tr("menu.paste"), action: #selector(NSText.paste(_:)), keyEquivalent: "v")
+        editMenu.addItem(withTitle: L10n.tr("menu.select_all"), action: #selector(NSText.selectAll(_:)), keyEquivalent: "a")
         editMenuItem.submenu = editMenu
         mainMenu.addItem(editMenuItem)
 
         let viewMenuItem = NSMenuItem()
-        let viewMenu = NSMenu(title: "显示")
+        let viewMenu = NSMenu(title: L10n.tr("menu.view"))
         let sizeMenuItem = NSMenuItem()
-        let sizeMenu = NSMenu(title: "宠物大小")
+        let sizeMenu = NSMenu(title: L10n.tr("menu.pet_size"))
         for size in [240, 480, 960, 1200] {
             let item = sizeMenu.addItem(
                 withTitle: "\(size)px",
@@ -189,12 +189,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             item.target = self
             item.tag = size
         }
-        sizeMenuItem.title = "宠物大小"
+        sizeMenuItem.title = L10n.tr("menu.pet_size")
         sizeMenuItem.submenu = sizeMenu
         viewMenu.addItem(sizeMenuItem)
         viewMenu.addItem(NSMenuItem.separator())
         viewMenu.addItem(
-            withTitle: "进入全屏幕",
+            withTitle: L10n.tr("menu.enter_full_screen"),
             action: #selector(NSWindow.toggleFullScreen(_:)),
             keyEquivalent: "f"
         ).keyEquivalentModifierMask = [.command, .control]
@@ -202,20 +202,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         mainMenu.addItem(viewMenuItem)
 
         let windowMenuItem = NSMenuItem()
-        let windowMenu = NSMenu(title: "窗口")
+        let windowMenu = NSMenu(title: L10n.tr("menu.window"))
         windowMenu.addItem(
-            withTitle: "最小化",
+            withTitle: L10n.tr("menu.minimize"),
             action: #selector(NSWindow.miniaturize(_:)),
             keyEquivalent: "m"
         )
         windowMenu.addItem(
-            withTitle: "缩放",
+            withTitle: L10n.tr("menu.zoom"),
             action: #selector(NSWindow.zoom(_:)),
             keyEquivalent: ""
         )
         windowMenu.addItem(NSMenuItem.separator())
         windowMenu.addItem(
-            withTitle: "全部前置",
+            withTitle: L10n.tr("menu.bring_all_to_front"),
             action: #selector(NSApplication.arrangeInFront(_:)),
             keyEquivalent: ""
         )
@@ -224,9 +224,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.windowsMenu = windowMenu
 
         let helpMenuItem = NSMenuItem()
-        let helpMenu = NSMenu(title: "帮助")
+        let helpMenu = NSMenu(title: L10n.tr("menu.help"))
         helpMenu.addItem(
-            withTitle: "\(appName) 帮助",
+            withTitle: L10n.format("menu.app_help", arguments: [appName]),
             action: #selector(openHelpFromMenu(_:)),
             keyEquivalent: "?"
         ).target = self

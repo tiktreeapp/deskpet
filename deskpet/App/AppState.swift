@@ -32,37 +32,37 @@ enum AssetConversionError: LocalizedError {
     var errorDescription: String? {
         switch self {
         case .unsupportedFormat:
-            return "仅支持 mov 格式"
+            return L10n.tr("error.asset.unsupported_format")
         case .invalidDuration:
-            return "视频时长无效"
+            return L10n.tr("error.asset.invalid_duration")
         case .tooLong:
-            return "视频超过3秒，请裁剪后重试"
+            return L10n.tr("error.asset.too_long")
         case .missingVideoTrack:
-            return "未检测到视频轨道"
+            return L10n.tr("error.asset.missing_video_track")
         case .webpEncoderUnavailable:
-            return "当前系统不支持 WebP 编码"
+            return L10n.tr("error.asset.webp_encoder_unavailable")
         case .ffmpegFailed(let reason):
-            return "ffmpeg 转换失败：\(reason)"
+            return L10n.format("error.asset.ffmpeg_failed", arguments: [reason])
         case .webpToolUnavailable:
-            return "当前系统不支持 WebP 写入，已禁止使用外部工具链"
+            return L10n.tr("error.asset.webp_tool_unavailable")
         case .frameExtractionFailed(let reason):
-            return "抽帧失败：\(reason)"
+            return L10n.format("error.asset.frame_extraction_failed", arguments: [reason])
         case .coreMLMattingFailed(let reason):
-            return "CoreML抠图失败：\(reason)"
+            return L10n.format("error.asset.coreml_matting_failed", arguments: [reason])
         case .animatedOutputRequired:
-            return "转换结果只有单帧，请重试或检查输入视频"
+            return L10n.tr("error.asset.animated_output_required")
         case .destinationCreateFailed:
-            return "创建 WebP 输出失败"
+            return L10n.tr("error.asset.destination_create_failed")
         case .readerAddOutputFailed:
-            return "视频读取器初始化失败"
+            return L10n.tr("error.asset.reader_add_output_failed")
         case .readerStartFailed(let reason):
-            return "读取启动失败：\(reason)"
+            return L10n.format("error.asset.reader_start_failed", arguments: [reason])
         case .readerFailed(let reason):
-            return "读取失败：\(reason)"
+            return L10n.format("error.asset.reader_failed", arguments: [reason])
         case .finalizeFailed:
-            return "写入 WebP 失败"
+            return L10n.tr("error.asset.finalize_failed")
         case .ffmpegUnavailable:
-            return "系统未找到 ffmpeg"
+            return L10n.tr("error.asset.ffmpeg_unavailable")
         }
     }
 }
@@ -134,7 +134,7 @@ final class AppState: ObservableObject {
         do {
             try configStore.save(nextConfiguration)
         } catch {
-            floatingPetViewModel.showBubble("配置保存失败")
+            floatingPetViewModel.showBubble(L10n.tr("error.config_save_failed"))
         }
     }
 
@@ -166,7 +166,7 @@ final class AppState: ObservableObject {
         do {
             try configStore.save(nextConfiguration)
         } catch {
-            floatingPetViewModel.showBubble("配置保存失败")
+            floatingPetViewModel.showBubble(L10n.tr("error.config_save_failed"))
         }
     }
 
@@ -181,7 +181,7 @@ final class AppState: ObservableObject {
         do {
             try configStore.save(nextConfiguration)
         } catch {
-            floatingPetViewModel.showBubble("配置保存失败")
+            floatingPetViewModel.showBubble(L10n.tr("error.config_save_failed"))
         }
     }
 
@@ -226,7 +226,7 @@ final class AppState: ObservableObject {
             .trimmingCharacters(in: .whitespacesAndNewlines)
             .replacingOccurrences(of: "/", with: "／")
             .replacingOccurrences(of: ":", with: "：")
-        let safeName = baseName.isEmpty ? "新宠物" : baseName
+        let safeName = baseName.isEmpty ? L10n.tr("app.new_pet.default_name") : baseName
         let existingIDs = Set(existingPets.map(\.id))
         guard existingIDs.contains(safeName) else {
             return safeName
@@ -320,7 +320,7 @@ final class AppState: ObservableObject {
     ) async -> AssetImportResult? {
         let fileExtension = sourceURL.pathExtension.lowercased()
         guard fileExtension == "webp" || fileExtension == "mov" || fileExtension == "gif" else {
-            progress("不支持的格式", 0)
+            progress(L10n.tr("progress.unsupported_format"), 0)
             return nil
         }
 
@@ -332,7 +332,7 @@ final class AppState: ObservableObject {
             let targetPetFolder = DeskPetDirectories.localPetAssets.appendingPathComponent(targetPetID)
             try? FileManager.default.createDirectory(at: targetPetFolder, withIntermediateDirectories: true)
             
-            progress("上传中…", 0.15)
+            progress(L10n.tr("progress.uploading"), 0.15)
 
             let playable: (fileName: String, kind: PetAssetKind, sourceFileName: String?, sourceRelativePath: String?)
             let previewURL: URL
@@ -340,12 +340,12 @@ final class AppState: ObservableObject {
                 let destinationFileName = "\(id).webp"
                 let destinationURL = targetPetFolder.appendingPathComponent(destinationFileName)
 
-                progress("上传完成，开始CoreML抠图与转换…", 0.35)
+                progress(L10n.tr("progress.mov_processing_start"), 0.35)
                 try await Task.detached(priority: .userInitiated) {
                     try Self.convertMOVToAnimatedWebP(sourceURL: sourceURL, destinationURL: destinationURL) { fraction in
                         Task { @MainActor in
                             let mapped = 0.35 + min(max(fraction, 0), 1) * 0.60
-                            progress("CoreML抠图转换中… \(Int(mapped * 100))%", mapped)
+                            progress(L10n.format("progress.mov_processing_percent", arguments: [Int(mapped * 100)]), mapped)
                         }
                     }
                 }.value
@@ -364,7 +364,7 @@ final class AppState: ObservableObject {
                     sourceExtension: fileExtension
                 )
                 previewURL = sourceURLInLibrary
-                progress("上传完成", 0.95)
+                progress(L10n.tr("progress.upload_complete"), 0.95)
             }
 
             updateConfiguration { config in
@@ -385,11 +385,11 @@ final class AppState: ObservableObject {
                     config.selectedAssetID = id
                 }
             }
-            progress("已添加到素材列表", 1.0)
+            progress(L10n.tr("progress.asset_added"), 1.0)
             return AssetImportResult(previewURL: previewURL, assetID: id)
         } catch {
-            progress("处理失败：\(sourceURL.lastPathComponent)", 0)
-            floatingPetViewModel.showBubble("素材上传失败：\(sourceURL.lastPathComponent)")
+            progress(L10n.format("progress.processing_failed", arguments: [sourceURL.lastPathComponent]), 0)
+            floatingPetViewModel.showBubble(L10n.format("error.asset_upload_failed", arguments: [sourceURL.lastPathComponent]))
             return nil
         }
     }
@@ -412,34 +412,34 @@ final class AppState: ObservableObject {
             let outputExtension = Self.canWriteWebP() ? "webp" : "gif"
             let outputURL = uniqueURL(in: uploadTempDir, preferredFilename: "\(baseName).\(outputExtension)")
 
-            progress("上传完成，开始转换动画…", 0.2)
+            progress(L10n.tr("progress.animation_conversion_start"), 0.2)
 
             try await Task.detached(priority: .userInitiated) {
                 if outputExtension == "webp" {
                     try Self.convertMOVToAnimatedWebP(sourceURL: sourceURL, destinationURL: outputURL) { fraction in
                         Task { @MainActor in
                             let mapped = 0.2 + min(max(fraction, 0), 1) * 0.75
-                            progress("转换动画中… \(Int(mapped * 100))%", mapped)
+                            progress(L10n.format("progress.animation_conversion_percent", arguments: [Int(mapped * 100)]), mapped)
                         }
                     }
                 } else {
                     try Self.convertMOVToAnimatedGIF(sourceURL: sourceURL, destinationURL: outputURL) { fraction in
                         Task { @MainActor in
                             let mapped = 0.2 + min(max(fraction, 0), 1) * 0.75
-                            progress("转换动画中… \(Int(mapped * 100))%", mapped)
+                            progress(L10n.format("progress.animation_conversion_percent", arguments: [Int(mapped * 100)]), mapped)
                         }
                     }
                 }
             }.value
-            progress("转换完成（\(outputExtension.uppercased())）", 1.0)
+            progress(L10n.format("progress.animation_conversion_complete", arguments: [outputExtension.uppercased()]), 1.0)
             return ConvertedWebPResult(
                 fileURL: outputURL,
                 displayName: outputURL.lastPathComponent
             )
         } catch {
             let message = (error as? LocalizedError)?.errorDescription ?? error.localizedDescription
-            progress("转换失败：\(message)", 0)
-            floatingPetViewModel.showBubble("转换失败：\(message)")
+            progress(L10n.format("progress.animation_conversion_failed", arguments: [message]), 0)
+            floatingPetViewModel.showBubble(L10n.format("progress.animation_conversion_failed", arguments: [message]))
             return nil
         }
     }
@@ -531,7 +531,7 @@ final class AppState: ObservableObject {
                 try FileManager.default.copyItem(at: result.fileURL, to: destinationURL)
             }
         } catch {
-            floatingPetViewModel.showBubble("添加素材失败")
+            floatingPetViewModel.showBubble(L10n.tr("error.asset_add_failed"))
             return nil
         }
 
@@ -802,7 +802,7 @@ final class AppState: ObservableObject {
             .filter { $0.pathExtension.lowercased() == "png" }
             .sorted(by: { $0.lastPathComponent < $1.lastPathComponent }) ?? []
         guard !frames.isEmpty else {
-            throw AssetConversionError.frameExtractionFailed("未生成帧图")
+            throw AssetConversionError.frameExtractionFailed(L10n.tr("error.asset.frame_reason.no_frames_generated"))
         }
 
         if FileManager.default.fileExists(atPath: destinationURL.path) {
@@ -913,7 +913,7 @@ final class AppState: ObservableObject {
         }
 
         if index == 0 {
-            throw AssetConversionError.frameExtractionFailed("未成功提取到任何帧")
+            throw AssetConversionError.frameExtractionFailed(L10n.tr("error.asset.frame_reason.no_frames_extracted"))
         }
     }
 
@@ -1134,7 +1134,7 @@ final class AppState: ObservableObject {
             }
             try FileManager.default.copyItem(at: sourceURL, to: destinationURL)
         } catch {
-            floatingPetViewModel.showBubble("语音上传失败")
+            floatingPetViewModel.showBubble(L10n.tr("error.voice_upload_failed"))
             return
         }
 
@@ -1206,7 +1206,7 @@ final class AppState: ObservableObject {
             }
             try FileManager.default.copyItem(at: sourceURL, to: sourceURLInLibrary)
         } catch {
-            floatingPetViewModel.showBubble("素材上传失败")
+            floatingPetViewModel.showBubble(L10n.format("error.asset_upload_failed", arguments: [sourceURL.lastPathComponent]))
             return
         }
 

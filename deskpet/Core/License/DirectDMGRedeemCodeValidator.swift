@@ -16,13 +16,13 @@ struct DirectDMGRedeemCodeValidator {
         var errorDescription: String? {
             switch self {
             case .invalidFormat:
-                return "兑换码格式不正确，请输入 6 位兑换码。"
+                return L10n.tr("redeem.invalid_format")
             case .codeAlreadyUsed:
-                return "该兑换码已在本机使用过。"
+                return L10n.tr("redeem.code_already_used")
             case .codeListUnavailable:
-                return "兑换码文件不可用，请重新安装或联系开发者。"
+                return L10n.tr("redeem.code_list_unavailable")
             case .invalidCode:
-                return "兑换码无效，请检查后重新输入。"
+                return L10n.tr("redeem.invalid_code")
             }
         }
     }

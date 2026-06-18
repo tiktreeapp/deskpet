@@ -27,7 +27,7 @@ final class ControlPanelWindowController: NSWindowController {
             defer: false
         )
 
-        window.title = "DeskPet 控制面板"
+        window.title = L10n.tr("window.control_panel.title")
         window.appearance = NSAppearance(named: .aqua)
         window.center()
         window.isReleasedWhenClosed = false

@@ -63,6 +63,11 @@ final class FloatingPetWindowController: NSWindowController {
         viewModel.guardianReminderText != nil || viewModel.guardianCountdownText != nil
     }
 
+    private var isShowingInteractionBubble: Bool {
+        let text = viewModel.bubbleText?.trimmingCharacters(in: .whitespacesAndNewlines)
+        return !(text?.isEmpty ?? true)
+    }
+
     private func bindWindowSize(_ panel: NSPanel) {
         viewModel.$configuration
             .sink { [weak self, weak panel] _ in
@@ -85,6 +90,13 @@ final class FloatingPetWindowController: NSWindowController {
             }
             .store(in: &cancellables)
 
+        viewModel.$bubbleText
+            .sink { [weak self, weak panel] _ in
+                guard let self, let panel else { return }
+                self.resize(panel)
+            }
+            .store(in: &cancellables)
+
         viewModel.$isPetVisible
             .removeDuplicates()
             .sink { [weak panel] isVisible in
@@ -101,7 +113,8 @@ final class FloatingPetWindowController: NSWindowController {
     private func resize(_ panel: NSPanel) {
         let size = Self.windowSize(
             for: viewModel.petSize,
-            reservesHealthGuardianMessageWidth: isShowingHealthGuardianSession
+            reservesHealthGuardianMessageWidth: isShowingHealthGuardianSession,
+            reservesInteractionBubbleWidth: isShowingInteractionBubble
         )
         var frame = panel.frame
         frame.size = size
@@ -124,9 +137,20 @@ final class FloatingPetWindowController: NSWindowController {
         panel.displayIfNeeded()
     }
 
-    private static func windowSize(for petSize: CGFloat, reservesHealthGuardianMessageWidth: Bool = false) -> NSSize {
+    private static func windowSize(
+        for petSize: CGFloat,
+        reservesHealthGuardianMessageWidth: Bool = false,
+        reservesInteractionBubbleWidth: Bool = false
+    ) -> NSSize {
         let baseWidth = petSize + 170
-        let width = reservesHealthGuardianMessageWidth ? max(baseWidth, petSize + 280) : baseWidth
+        let width: CGFloat
+        if reservesHealthGuardianMessageWidth {
+            width = max(baseWidth, petSize + 280)
+        } else if reservesInteractionBubbleWidth {
+            width = max(baseWidth, 452)
+        } else {
+            width = baseWidth
+        }
         return NSSize(width: width, height: petSize + 190)
     }
 }

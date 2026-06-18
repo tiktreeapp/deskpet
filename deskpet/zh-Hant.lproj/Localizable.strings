@@ -1,0 +1,265 @@
+"pet.default.name" = "預設";
+
+"floating.tap_fallback.1" = "喵？";
+"floating.tap_fallback.2" = "你點到貓貓啦";
+"floating.tap_fallback.3" = "今天也辛苦啦";
+"floating.settings" = "設定";
+"floating.quit" = "退出";
+"floating.countdown.icon" = "倒數計時";
+
+"window.control_panel.title" = "DeskPet 控制面板";
+
+"menu.about" = "關於 %@";
+"menu.show_control_panel" = "顯示控制面板";
+"menu.hide_app" = "隱藏 %@";
+"menu.hide_others" = "隱藏其他";
+"menu.show_all" = "全部顯示";
+"menu.quit_app" = "退出 %@";
+"menu.file" = "檔案";
+"menu.assets" = "素材管理";
+"menu.interactions" = "互動設定";
+"menu.health_guardian" = "桌寵健康官";
+"menu.appearance" = "外觀設定";
+"menu.close_window" = "關閉視窗";
+"menu.edit" = "編輯";
+"menu.undo" = "復原";
+"menu.redo" = "重做";
+"menu.cut" = "剪下";
+"menu.copy" = "複製";
+"menu.paste" = "貼上";
+"menu.select_all" = "全選";
+"menu.view" = "顯示";
+"menu.pet_size" = "寵物大小";
+"menu.enter_full_screen" = "進入全螢幕";
+"menu.window" = "視窗";
+"menu.minimize" = "最小化";
+"menu.zoom" = "縮放";
+"menu.bring_all_to_front" = "全部前置";
+"menu.help" = "幫助";
+"menu.app_help" = "%@ 幫助";
+
+"error.asset.unsupported_format" = "僅支援 mov 格式";
+"error.asset.invalid_duration" = "影片時長無效";
+"error.asset.too_long" = "影片超過 3 秒，請裁剪後重試";
+"error.asset.missing_video_track" = "未偵測到影片軌道";
+"error.asset.webp_encoder_unavailable" = "目前系統不支援 WebP 編碼";
+"error.asset.ffmpeg_failed" = "ffmpeg 轉換失敗：%@";
+"error.asset.webp_tool_unavailable" = "目前系統不支援 WebP 寫入，已禁止使用外部工具鏈";
+"error.asset.frame_extraction_failed" = "抽幀失敗：%@";
+"error.asset.frame_reason.no_frames_generated" = "未產生幀圖";
+"error.asset.frame_reason.no_frames_extracted" = "未成功提取到任何幀";
+"error.asset.coreml_matting_failed" = "CoreML 去背失敗：%@";
+"error.asset.animated_output_required" = "轉換結果只有單幀，請重試或檢查輸入影片";
+"error.asset.destination_create_failed" = "建立 WebP 輸出失敗";
+"error.asset.reader_add_output_failed" = "影片讀取器初始化失敗";
+"error.asset.reader_start_failed" = "讀取啟動失敗：%@";
+"error.asset.reader_failed" = "讀取失敗：%@";
+"error.asset.finalize_failed" = "寫入 WebP 失敗";
+"error.asset.ffmpeg_unavailable" = "系統未找到 ffmpeg";
+"error.config_save_failed" = "設定儲存失敗";
+"error.asset_upload_failed" = "素材上傳失敗：%@";
+"error.asset_add_failed" = "新增素材失敗";
+"error.voice_upload_failed" = "語音上傳失敗";
+
+"progress.unsupported_format" = "不支援的格式";
+"progress.uploading" = "上傳中…";
+"progress.mov_processing_start" = "上傳完成，開始 CoreML 去背與轉換…";
+"progress.mov_processing_percent" = "CoreML 去背轉換中… %d%%";
+"progress.upload_complete" = "上傳完成";
+"progress.asset_added" = "已新增到素材列表";
+"progress.processing_failed" = "處理失敗：%@";
+"progress.animation_conversion_start" = "上傳完成，開始轉換動畫…";
+"progress.animation_conversion_percent" = "轉換動畫中… %d%%";
+"progress.animation_conversion_complete" = "轉換完成（%@）";
+"progress.animation_conversion_failed" = "轉換失敗：%@";
+
+"app.new_pet.default_name" = "新寵物";
+
+"interaction.mode.text_only" = "純文字";
+"interaction.mode.action_asset" = "動作素材";
+"interaction.default.primary.name" = "摸摸";
+"interaction.default.primary.response.1" = "喵，好舒服";
+"interaction.default.primary.response.2" = "再摸一下嘛";
+"interaction.default.primary.response.3" = "呼嚕呼嚕";
+"interaction.default.primary.prompt_before" = "伸手摸摸貓貓";
+"interaction.default.primary.prompt_after" = "貓貓瞇起了眼睛";
+"interaction.default.secondary.name" = "逗牠";
+"interaction.default.secondary.response.1" = "抓到了！";
+"interaction.default.secondary.response.2" = "再來一次";
+"interaction.default.secondary.response.3" = "貓貓盯住了你";
+"interaction.default.secondary.prompt_before" = "拿出玩具";
+"interaction.default.secondary.prompt_after" = "貓貓跳了起來";
+"interaction.default.empty_response" = "喵";
+"interaction.default.fallback_name" = "互動";
+
+"idle.default.1" = "主人，我在這裡陪你：）";
+"idle.default.2" = "記得多喝水，主人~";
+"idle.default.3" = "休息一下，看看窗外~";
+
+"health_guardian.title" = "桌寵健康官";
+"health_guardian.reminder.1" = "起身伸個懶腰";
+"health_guardian.reminder.2" = "看風景注意護眼";
+"health_guardian.reminder.3" = "提個肛有助拉撒";
+"health_guardian.reminder.4" = "放個水有助吃喝";
+"health_guardian.reminder.5" = "來杯咖啡醒腦";
+"health_guardian.reminder.6" = "來杯茶放鬆心情";
+
+"redeem.invalid_format" = "兌換碼格式不正確，請輸入 6 位兌換碼。";
+"redeem.code_already_used" = "該兌換碼已在本機使用過。";
+"redeem.code_list_unavailable" = "兌換碼檔案不可用，請重新安裝或聯絡開發者。";
+"redeem.invalid_code" = "兌換碼無效，請檢查後重新輸入。";
+
+"tab.assets" = "素材管理";
+"tab.interactions" = "互動設定";
+"tab.health_guardian" = "桌寵健康官";
+"tab.appearance" = "外觀設定";
+"tab.settings_info" = "設定/資訊";
+"tab.loading" = "載入中";
+"tab.placeholder.description" = "選擇該頁面後載入內容。";
+
+"asset.header.title" = "素材管理";
+"asset.button.upload_webp" = "上傳 webp 影片";
+"asset.button.upload_gif" = "上傳 Gif 素材";
+"asset.button.upload_mov" = "上傳 mov 並移除背景";
+"asset.hint.mov_limit" = "請上傳不超過 3 秒的 mov 格式影片";
+"asset.preview.label" = "預覽";
+"asset.upload.mov_label" = "上傳 mov";
+"asset.button.add_to_group" = "新增到寵物分組";
+"asset.pet_group" = "寵物分組";
+"asset.pet_selected_prefix" = "已選·%@";
+"asset.button.add_pet" = "新增寵物";
+"asset.empty" = "該寵物下暫無素材，請先上傳素材。";
+"asset.kind.image.short" = "圖";
+"asset.kind.video.short" = "影";
+"asset.kind.animation.short" = "動";
+"asset.button.switch" = "切換";
+"asset.button.switched" = "已切換";
+"asset.button.switching" = "切換中...";
+"asset.button.delete" = "刪除";
+"asset.placeholder.missing" = "缺失";
+"asset.preview.animation" = "動畫預覽";
+"asset.preview.current" = "目前播放";
+"asset.preview.video" = "影片預覽";
+
+"interactions.header.title" = "互動設定";
+"interactions.button.add" = "新增按鈕";
+"interactions.auto_cycle" = "互動按鈕自動輪播";
+"interactions.auto_cycle_interval" = "輪播間隔";
+"interactions.empty" = "暫無互動動作，請點擊右上角「新增按鈕」建立。";
+"interactions.button.edit" = "編輯";
+"interactions.button.done" = "完成";
+"interactions.response_copy" = "回應文案";
+"interactions.response_hint" = "用 / 分隔";
+"interactions.prompt_after" = "回饋訊息";
+"interactions.prompt_after_hint" = "互動後顯示";
+"interactions.mode" = "模式";
+"interactions.action_asset" = "動作素材";
+"interactions.action_group" = "　動作";
+"interactions.no_switch_asset" = "不切換素材";
+"interactions.upload_local_asset" = "上傳本地素材...";
+"interactions.voice" = "聲音";
+"interactions.voice_hint" = "支援 mp3/wav";
+"interactions.voice.none" = "不播放聲音";
+"interactions.voice.upload" = "上傳語音";
+
+"appearance.pet_size" = "寵物尺寸：%d px";
+"appearance.bubble_duration" = "氣泡顯示時長：%.1f 秒";
+
+"health_guardian.page_title" = "鎖屏健康設定";
+"health_guardian.toggle" = "打開後桌面動畫自動消失";
+"health_guardian.enable" = "是否打開";
+"health_guardian.appearance_delay" = "桌寵出現倒數計時";
+"health_guardian.pet_size" = "桌寵尺寸";
+"health_guardian.forced_rest_duration" = "強制休息時間";
+"health_guardian.rest_reminders" = "休息提醒";
+"health_guardian.rest_reminders_hint" = "用 / 分隔";
+"health_guardian.note" = "提醒：倒數結束後，桌寵重新出現，並顯示健康提醒和倒數";
+
+"idle.section_title" = "閒置訊息";
+"idle.button.add" = "新增訊息";
+"idle.empty" = "暫無閒置訊息，請點擊「新增訊息」。";
+"idle.button.disable" = "停用";
+"idle.button.enable" = "啟用";
+
+"settings.title" = "設定/資訊";
+"settings.version.appstore" = "軟體版本：DeskPet-%@ (%@)";
+"settings.version.direct" = "軟體版本：DeskPet-DirectDMG-%@ (%@)";
+"settings.button.update" = "升級到 %@";
+"settings.menu.share" = "分享軟體給喜歡寵物的朋友";
+"settings.menu.rate" = "好評鼓勵開發者";
+"settings.menu.contact" = "聯絡開發者客製寵物";
+"settings.menu.help" = "軟體使用幫助和活動通知";
+"settings.menu.support_agreement" = "使用者支援協議";
+"settings.menu.privacy_agreement" = "使用者隱私協議";
+"settings.share_text" = "DeskPet，讓你的貓咪/狗狗等愛寵在電腦桌面隨時與你互動，https://apps.apple.com/app/id6768172671";
+"settings.share_alert_title" = "分享軟體";
+"settings.share_copied" = "已複製";
+"common.ok" = "確定";
+"common.cancel" = "取消";
+
+"contact.title" = "聯絡開發者客製寵物";
+"contact.info" = "微信：xiaomaidedamai\n郵箱：wangxiaoyue2026@hotmail.com";
+
+"upload.panel.mov.message" = "請上傳不超過 3 秒的 mov 格式影片，系統將轉換為透明 webp 動畫";
+"upload.panel.mov.prompt" = "上傳素材";
+"upload.status.preparing" = "準備上傳：%@";
+"upload.status.converted_ready" = "轉換完成：%@，請點擊「新增到寵物分組」";
+"upload.status.convert_failed_missing" = "轉換失敗：未產生可用素材";
+"upload.status.all_done" = "全部處理完成";
+"upload.status.waiting" = "等待上傳";
+"upload.status.no_pending_file" = "未偵測到可新增的轉換檔案";
+"upload.status.add_failed_missing" = "新增失敗：轉換檔案不存在";
+
+"upload.panel.webp.message" = "請選擇 webp 影片素材";
+"upload.panel.webp.prompt" = "上傳 webp";
+"upload.status.upload_complete_named" = "上傳完成：%@";
+"upload.status.upload_failed_named" = "上傳失敗：%@";
+
+"upload.panel.gif.message" = "請選擇 GIF 動畫素材";
+"upload.panel.gif.prompt" = "上傳 GIF";
+
+"pet.add.title" = "新增寵物";
+"pet.add.message" = "請輸入寵物名稱";
+"pet.add.default_value" = "新寵物";
+"pet.select.title" = "選擇寵物";
+"pet.select.message" = "上傳素材要歸屬哪個寵物？";
+"pet.select.continue_upload" = "繼續上傳";
+
+"redeem.dialog.title" = "兌換碼解鎖";
+"redeem.dialog.message" = "該功能需要兌換碼解鎖。\n\n如何購買：\n新增微信：xiaomaidedamai\n付款成功後發放兌換碼，輸入後完成兌換。";
+"redeem.dialog.confirm" = "兌換";
+"redeem.success.title" = "兌換成功";
+"redeem.success.message" = "兌換成功";
+"redeem.failure.title" = "兌換失敗";
+"redeem.failure.message" = "兌換失敗，請輸入正確兌換碼。";
+"redeem.input.title" = "請輸入 6 位字元兌換碼";
+"redeem.input.placeholder" = "6位字元";
+
+"interaction.add.title" = "新增互動";
+"interaction.add.icon_description" = "新增互動";
+"interaction.add.confirm" = "建立";
+"interaction.add.placeholder" = "例如：摸摸";
+"interaction.add.default_name" = "摸摸";
+
+"voice.panel.message" = "請選擇 mp3 或 wav 音訊檔";
+"action_asset.panel.message" = "請選擇動作素材（webp/mp4）";
+
+"idle.add.title" = "新增閒置訊息";
+"idle.add.message" = "請輸入目前寵物分組的隨機訊息文字";
+"idle.add.confirm" = "新增";
+"idle.add.placeholder" = "例如：記得喝水喔";
+
+"help.mov.title" = "mov 影片準備幫助";
+"help.mov.line.1" = "1、拍攝或 AI 生成 mov 影片";
+"help.mov.line.2" = "1）iPhone 拍攝優先純色或簡單背景，方便移除背景；";
+"help.mov.line.3" = "2）透過 1-2 張寵物照片，AI 生成多個 <=3 秒影片；";
+"help.mov.line.4" = "🐱 可在設定中取得開發者聯絡方式以支援客製 🐶";
+"help.mov.line.5" = "2、使用剪映智慧去背影片背景";
+"help.mov.line.6" = "1）將影片匯入剪映，剪輯每個動作影片 <=3 秒";
+"help.mov.line.7" = "2）摳像--智慧摳像，摳得不準可用自訂摳像補強";
+"help.mov.line.8" = "3）摳像描邊--單層描邊，白色，寬度 4-8，適當透明度";
+"help.mov.line.9" = "4）匯出--mov--影片編碼/Apple ProRes4444--儲存";
+"help.mov.line.10" = "3、點擊「上傳 mov 並移除背景」，耐心等待轉換、新增";
+
+"time.seconds" = "%d秒";
+"time.minutes" = "%d分鐘";

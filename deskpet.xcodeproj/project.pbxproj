@@ -34,8 +34,8 @@
 		18AB1DB92FB18C8E00C57DCB /* DeskPet.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = DeskPet.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		18AB1DCB2FB18C9000C57DCB /* deskpetTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = deskpetTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		18AB1DD52FB18C9000C57DCB /* deskpetUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = deskpetUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
-		409227FEFFC0F0809C9C1611 /* DefaultPets */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder; name = DefaultPets; path = deskpet/Resources/DefaultPets; sourceTree = SOURCE_ROOT; };
-		4D460C8CC7183A95E69D8F08 /* RedeemCodes */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder; name = RedeemCodes; path = deskpet/Resources/RedeemCodes; sourceTree = SOURCE_ROOT; };
+		409227FEFFC0F0809C9C1611 /* DefaultPets */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder; name = DefaultPets; path = BundledResources/DefaultPets; sourceTree = SOURCE_ROOT; };
+		4D460C8CC7183A95E69D8F08 /* RedeemCodes */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder; name = RedeemCodes; path = BundledResources/RedeemCodes; sourceTree = SOURCE_ROOT; };
 		88F0B75CC6615AAAF59E948E /* DeskPet-DirectDMG.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "DeskPet-DirectDMG.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		8A2A7B202FCCD100001D5A01 /* deskpet/Resources/Sounds */ = {isa = PBXFileReference; lastKnownFileType = folder; path = deskpet/Resources/Sounds; sourceTree = SOURCE_ROOT; };
 		A1D45B71349601B020A4F0C0 /* Cocoa.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Cocoa.framework; path = Platforms/MacOSX.platform/Developer/SDKs/MacOSX15.0.sdk/System/Library/Frameworks/Cocoa.framework; sourceTree = DEVELOPER_DIR; };
@@ -47,8 +47,6 @@
 			membershipExceptions = (
 				Core/License/DirectDMGRedeemCodeValidator.swift,
 				Info.plist,
-				Resources/DefaultPets,
-				Resources/RedeemCodes,
 			);
 			target = 18AB1DB82FB18C8E00C57DCB /* deskpet */;
 		};
@@ -56,8 +54,6 @@
 			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
 			membershipExceptions = (
 				Info.plist,
-				Resources/DefaultPets,
-				Resources/RedeemCodes,
 			);
 			target = 773A54E9D22130369614ADD2 /* DeskPet-DirectDMG */;
 		};
@@ -285,6 +281,8 @@
 			knownRegions = (
 				en,
 				Base,
+				"zh-Hant",
+				"zh-Hans",
 			);
 			mainGroup = 18AB1DB02FB18C8E00C57DCB;
 			minimizedProjectReferenceProxies = 1;
@@ -526,7 +524,7 @@
 				CODE_SIGN_IDENTITY = "Apple Development";
 				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 41;
+				CURRENT_PROJECT_VERSION = 47;
 				DEVELOPMENT_TEAM = SG9547P48H;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_DEBUG_DYLIB = NO;
@@ -575,7 +573,7 @@
 				CODE_SIGN_IDENTITY = "Apple Development";
 				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 41;
+				CURRENT_PROJECT_VERSION = 47;
 				DEVELOPMENT_TEAM = SG9547P48H;
 				ENABLE_APP_SANDBOX = YES;
 				ENABLE_DEBUG_DYLIB = NO;
@@ -730,7 +728,7 @@
 				CODE_SIGN_IDENTITY = "Apple Development";
 				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 41;
+				CURRENT_PROJECT_VERSION = 47;
 				DESKPET_UPDATE_MANIFEST_URL = "";
 				DEVELOPMENT_TEAM = SG9547P48H;
 				ENABLE_APP_SANDBOX = YES;
@@ -781,7 +779,7 @@
 				CODE_SIGN_IDENTITY = "Apple Development";
 				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 41;
+				CURRENT_PROJECT_VERSION = 47;
 				DESKPET_UPDATE_MANIFEST_URL = "";
 				DEVELOPMENT_TEAM = SG9547P48H;
 				ENABLE_APP_SANDBOX = YES;
