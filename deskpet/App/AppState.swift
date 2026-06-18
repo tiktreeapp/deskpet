@@ -3,8 +3,9 @@
 //  DeskPet
 //
 
-import Combine
 import AVFoundation
+import AppKit
+import Combine
 import CoreImage
 import Foundation
 import ImageIO
@@ -98,6 +99,7 @@ final class AppState: ObservableObject {
             initialConfiguration.idleMessages = PetConfiguration.default.idleMessages
         }
         initialConfiguration.normalizeIdleMessages()
+        initialConfiguration.normalizeLocalizedDefaults()
         try? configStore.save(initialConfiguration)
         self.configuration = initialConfiguration
         self.floatingPetViewModel = FloatingPetViewModel(configuration: initialConfiguration)
@@ -128,6 +130,7 @@ final class AppState: ObservableObject {
         transform(&nextConfiguration)
         nextConfiguration.normalizeInteractionConfiguration()
         nextConfiguration.normalizeIdleMessages()
+        nextConfiguration.normalizeLocalizedDefaults()
         configuration = nextConfiguration
         floatingPetViewModel.apply(configuration: nextConfiguration)
 
@@ -176,6 +179,7 @@ final class AppState: ObservableObject {
         nextConfiguration.selectedAssetID = preferredAssetID(for: id, in: nextConfiguration) ?? nextConfiguration.selectedAssetID
         nextConfiguration.normalizeInteractionConfiguration()
         nextConfiguration.normalizeIdleMessages()
+        nextConfiguration.normalizeLocalizedDefaults()
         configuration = nextConfiguration
         floatingPetViewModel.apply(configuration: nextConfiguration)
         do {
@@ -241,6 +245,17 @@ final class AppState: ObservableObject {
 
     func presentControlPanel(section: ControlPanelSection? = nil, refreshContent: Bool = false) {
         ControlPanelWindowController.shared.show(appState: self, section: section, refreshContent: refreshContent)
+    }
+
+    func setAppLanguage(_ language: AppLanguage) {
+        guard L10n.currentAppLanguage != language else {
+            return
+        }
+
+        AppLanguage.persist(language)
+        updateConfiguration { _ in }
+        (NSApp.delegate as? AppDelegate)?.refreshLocalizedInterface(using: self)
+        presentControlPanel(section: .settingsInfo, refreshContent: true)
     }
 
     func setPetSize(_ size: Double) {

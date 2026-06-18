@@ -182,6 +182,7 @@
 "idle.button.enable" = "Enable";
 
 "settings.title" = "Settings / Info";
+"settings.language" = "Language";
 "settings.version.appstore" = "Version: DeskPet-%@ (%@)";
 "settings.version.direct" = "Version: DeskPet-DirectDMG-%@ (%@)";
 "settings.button.update" = "Upgrade to %@";

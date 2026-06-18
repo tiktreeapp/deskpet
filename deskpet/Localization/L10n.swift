@@ -5,13 +5,74 @@
 
 import Foundation
 
+enum AppLanguage: String, CaseIterable, Identifiable {
+    case english = "en"
+    case simplifiedChinese = "zh-Hans"
+    case traditionalChinese = "zh-Hant"
+
+    static let userDefaultsKey = "deskpet.selectedAppLanguage"
+
+    var id: String { rawValue }
+
+    var bundleLanguageCode: String { rawValue }
+
+    var localeIdentifier: String { rawValue }
+
+    var displayName: String {
+        switch self {
+        case .english:
+            "English"
+        case .simplifiedChinese:
+            "简体中文"
+        case .traditionalChinese:
+            "繁體中文"
+        }
+    }
+
+    var isEnglish: Bool {
+        self == .english
+    }
+
+    static var current: AppLanguage {
+        if let rawValue = UserDefaults.standard.string(forKey: userDefaultsKey),
+           let stored = AppLanguage(rawValue: rawValue) {
+            return stored
+        }
+
+        let preferred = Locale.preferredLanguages.first?.lowercased() ?? Locale.current.identifier.lowercased()
+        if preferred.hasPrefix("zh-hant") || preferred.hasPrefix("zh-tw") || preferred.hasPrefix("zh-hk") {
+            return .traditionalChinese
+        }
+        if preferred.hasPrefix("zh") {
+            return .simplifiedChinese
+        }
+        return .english
+    }
+
+    static func persist(_ language: AppLanguage) {
+        UserDefaults.standard.set(language.rawValue, forKey: userDefaultsKey)
+    }
+}
+
 enum L10n {
+    nonisolated static var currentAppLanguage: AppLanguage {
+        AppLanguage.current
+    }
+
+    nonisolated private static var currentBundle: Bundle {
+        guard let path = Bundle.main.path(forResource: currentAppLanguage.bundleLanguageCode, ofType: "lproj"),
+              let bundle = Bundle(path: path) else {
+            return .main
+        }
+        return bundle
+    }
+
     nonisolated static func tr(_ key: String) -> String {
-        String(localized: String.LocalizationValue(key), table: "Localizable")
+        NSLocalizedString(key, tableName: "Localizable", bundle: currentBundle, value: key, comment: "")
     }
 
     nonisolated static func format(_ key: String, arguments: [CVarArg]) -> String {
-        String(format: tr(key), locale: Locale.current, arguments: arguments)
+        String(format: tr(key), locale: Locale(identifier: currentAppLanguage.localeIdentifier), arguments: arguments)
     }
 
     nonisolated static var defaultPetDisplayName: String {
@@ -27,8 +88,7 @@ enum L10n {
     }
 
     nonisolated static var defaultRestReminders: [String] {
-        let preferred = Locale.preferredLanguages.first?.lowercased() ?? Locale.current.identifier.lowercased()
-        if preferred.hasPrefix("en") {
+        if currentAppLanguage.isEnglish {
             return [
                 tr("health_guardian.reminder.1"),
                 tr("health_guardian.reminder.2"),

@@ -68,4 +68,12 @@ final class ControlPanelWindowController: NSWindowController {
         }
         panelView?.refreshContent()
     }
+
+    func reloadLocalizedChrome(appState: AppState) {
+        window?.title = L10n.tr("window.control_panel.title")
+        guard boundAppState === appState else {
+            return
+        }
+        panelView?.reloadLocalizedUI()
+    }
 }

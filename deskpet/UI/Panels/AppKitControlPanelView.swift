@@ -68,8 +68,7 @@ final class AppKitControlPanelView: NSView {
     }
 
     private var usesEnglishLayout: Bool {
-        let preferred = Locale.preferredLanguages.first?.lowercased() ?? Locale.current.identifier.lowercased()
-        return preferred.hasPrefix("en")
+        L10n.currentAppLanguage.isEnglish
     }
 
     private var localizedFormTitleWidth: CGFloat {
@@ -212,6 +211,11 @@ final class AppKitControlPanelView: NSView {
         } else {
             loadSelectedTab(force: true)
         }
+    }
+
+    func reloadLocalizedUI() {
+        loadedTabIDs.removeAll()
+        rebuildTabs()
     }
 
     func selectSection(_ section: ControlPanelSection) {
@@ -1152,6 +1156,14 @@ final class AppKitControlPanelView: NSView {
         NSWorkspace.shared.open(url)
     }
 
+    @objc private func updateAppLanguageSelection(_ sender: NSPopUpButton) {
+        guard let rawValue = sender.selectedItem?.representedObject as? String,
+              let language = AppLanguage(rawValue: rawValue) else {
+            return
+        }
+        appState.setAppLanguage(language)
+    }
+
     private func settingsMenuGroupView() -> NSView {
         let group = NSView()
         group.wantsLayer = true
@@ -1164,6 +1176,9 @@ final class AppKitControlPanelView: NSView {
         stack.spacing = 0
         stack.translatesAutoresizingMaskIntoConstraints = false
         group.addSubview(stack)
+
+        stack.addArrangedSubview(settingsLanguageRowView())
+        stack.addArrangedSubview(separatorRow())
 
         let menuItems: [(String, String, SettingsInfoAction)] = [
             ("square.and.arrow.up", t("settings.menu.share"), .share),
@@ -1185,9 +1200,7 @@ final class AppKitControlPanelView: NSView {
             stack.addArrangedSubview(row)
 
             if index < menuItems.count - 1 {
-                let separator = NSBox()
-                separator.boxType = .separator
-                stack.addArrangedSubview(separator)
+                stack.addArrangedSubview(separatorRow())
             }
         }
 
@@ -1199,6 +1212,66 @@ final class AppKitControlPanelView: NSView {
         ])
 
         return group
+    }
+
+    private func settingsLanguageRowView() -> NSView {
+        let row = NSView()
+        row.translatesAutoresizingMaskIntoConstraints = false
+        row.heightAnchor.constraint(equalToConstant: 58).isActive = true
+
+        let icon = NSImageView()
+        icon.image = deskPetSymbolImage(
+            systemName: "globe",
+            fallbackName: NSImage.networkName,
+            accessibilityDescription: t("settings.language")
+        )
+        icon.symbolConfiguration = NSImage.SymbolConfiguration(pointSize: 18, weight: .semibold)
+        icon.contentTintColor = .secondaryLabelColor
+        icon.translatesAutoresizingMaskIntoConstraints = false
+        row.addSubview(icon)
+
+        let titleLabel = NSTextField(labelWithString: t("settings.language"))
+        titleLabel.font = .systemFont(ofSize: 15, weight: .medium)
+        titleLabel.textColor = .labelColor
+        titleLabel.alignment = .left
+        titleLabel.translatesAutoresizingMaskIntoConstraints = false
+        row.addSubview(titleLabel)
+
+        let popup = NSPopUpButton()
+        popup.translatesAutoresizingMaskIntoConstraints = false
+        for language in AppLanguage.allCases {
+            popup.addItem(withTitle: language.displayName)
+            popup.lastItem?.representedObject = language.rawValue
+        }
+        if let selected = popup.itemArray.first(where: { ($0.representedObject as? String) == L10n.currentAppLanguage.rawValue }) {
+            popup.select(selected)
+        }
+        popup.target = self
+        popup.action = #selector(updateAppLanguageSelection(_:))
+        row.addSubview(popup)
+
+        NSLayoutConstraint.activate([
+            icon.leadingAnchor.constraint(equalTo: row.leadingAnchor, constant: 22),
+            icon.centerYAnchor.constraint(equalTo: row.centerYAnchor),
+            icon.widthAnchor.constraint(equalToConstant: 28),
+            icon.heightAnchor.constraint(equalToConstant: 28),
+
+            titleLabel.leadingAnchor.constraint(equalTo: icon.trailingAnchor, constant: 14),
+            titleLabel.centerYAnchor.constraint(equalTo: row.centerYAnchor),
+            titleLabel.trailingAnchor.constraint(lessThanOrEqualTo: popup.leadingAnchor, constant: -12),
+
+            popup.trailingAnchor.constraint(equalTo: row.trailingAnchor, constant: -18),
+            popup.centerYAnchor.constraint(equalTo: row.centerYAnchor),
+            popup.widthAnchor.constraint(equalToConstant: 132)
+        ])
+
+        return row
+    }
+
+    private func separatorRow() -> NSView {
+        let separator = NSBox()
+        separator.boxType = .separator
+        return separator
     }
 
     private func verticalContainer() -> NSStackView {

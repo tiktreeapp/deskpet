@@ -88,6 +88,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 
+    @MainActor
+    func refreshLocalizedInterface(using appState: AppState) {
+        configureMainMenu()
+        ControlPanelWindowController.shared.reloadLocalizedChrome(appState: appState)
+    }
+
     private func configureMainMenu() {
         let mainMenu = NSMenu()
         let appName = Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String

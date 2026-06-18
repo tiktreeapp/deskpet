@@ -182,6 +182,7 @@
 "idle.button.enable" = "啟用";
 
 "settings.title" = "設定/資訊";
+"settings.language" = "語言";
 "settings.version.appstore" = "軟體版本：DeskPet-%@ (%@)";
 "settings.version.direct" = "軟體版本：DeskPet-DirectDMG-%@ (%@)";
 "settings.button.update" = "升級到 %@";
