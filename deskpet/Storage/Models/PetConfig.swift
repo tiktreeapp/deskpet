@@ -242,16 +242,20 @@ struct AppearanceSettings: Codable, Equatable {
         var forcedRestDuration: Double
         var restReminders: [String]
 
-        static let `default` = HealthGuardianSettings(
-            title: L10n.tr("health_guardian.title"),
-            isEnabled: false,
-            appearanceDelay: 30 * 60,
-            petSize: 800,
-            forcedRestDuration: 3 * 60,
-            restReminders: defaultRestReminders
-        )
+        static var `default`: HealthGuardianSettings {
+            HealthGuardianSettings(
+                title: L10n.tr("health_guardian.title"),
+                isEnabled: false,
+                appearanceDelay: 30 * 60,
+                petSize: 800,
+                forcedRestDuration: 3 * 60,
+                restReminders: defaultRestReminders
+            )
+        }
 
-        static let defaultRestReminders = L10n.defaultRestReminders
+        static var defaultRestReminders: [String] {
+            L10n.defaultRestReminders
+        }
 
         private enum CodingKeys: String, CodingKey {
             case title
@@ -293,11 +297,13 @@ struct AppearanceSettings: Codable, Equatable {
     var messageDisplayDuration: Double
     var healthGuardian: HealthGuardianSettings
 
-    static let `default` = AppearanceSettings(
-        petSize: 260,
-        messageDisplayDuration: 4,
-        healthGuardian: .default
-    )
+    static var `default`: AppearanceSettings {
+        AppearanceSettings(
+            petSize: 260,
+            messageDisplayDuration: 4,
+            healthGuardian: .default
+        )
+    }
 }
 
 struct PetConfiguration: Codable, Equatable {
@@ -487,7 +493,7 @@ struct PetConfiguration: Codable, Equatable {
             return button
         }
 
-        if Self.supportedRestReminderDefaults.contains(appearance.healthGuardian.restReminders) {
+        if Self.matchesSupportedRestReminderDefaults(appearance.healthGuardian.restReminders) {
             appearance.healthGuardian.restReminders = AppearanceSettings.HealthGuardianSettings.defaultRestReminders
         }
     }
@@ -559,6 +565,19 @@ struct PetConfiguration: Codable, Equatable {
             "Grab a coffee to recharge"
         ]
     ]
+
+    private static func matchesSupportedRestReminderDefaults(_ reminders: [String]) -> Bool {
+        let normalizedReminders = normalizedReminderList(reminders)
+        return supportedRestReminderDefaults.contains { candidate in
+            normalizedReminderList(candidate) == normalizedReminders
+        }
+    }
+
+    private static func normalizedReminderList(_ reminders: [String]) -> [String] {
+        reminders
+            .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+            .filter { !$0.isEmpty }
+    }
 
     private static func matchesDefaultPrimaryInteraction(_ button: InteractionButtonConfig) -> Bool {
         guard ["✋", "✋🏻"].contains(button.emoji) else {

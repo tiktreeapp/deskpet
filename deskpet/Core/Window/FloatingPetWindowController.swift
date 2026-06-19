@@ -43,6 +43,13 @@ final class FloatingPetWindowController: NSWindowController {
         window?.orderFrontRegardless()
     }
 
+    func reloadLocalizedChrome() {
+        guard let contentView = window?.contentView as? AppKitFloatingPetView else {
+            return
+        }
+        contentView.reloadLocalizedUI()
+    }
+
     private func positionNearBottomRight(_ panel: NSPanel) {
         guard let screen = NSScreen.main else {
             panel.center()

@@ -7,6 +7,9 @@ import Combine
 import AVFoundation
 import Foundation
 import ImageIO
+#if APP_STORE
+import StoreKit
+#endif
 
 enum PetState: String, Codable {
     case idle
@@ -20,6 +23,11 @@ enum PetState: String, Codable {
 
 @MainActor
 final class FloatingPetViewModel: ObservableObject {
+    #if APP_STORE
+    private static let reviewPromptInteractionCountKey = "reviewPromptInteractionCount"
+    private static let reviewPromptMilestones: Set<Int> = [5, 10]
+    #endif
+
     @Published private(set) var state: PetState = .idle
     @Published private(set) var configuration: PetConfiguration
     @Published private(set) var activeAsset: PetAsset?
@@ -162,6 +170,7 @@ final class FloatingPetViewModel: ObservableObject {
         guard let latest = visibleInteractionButtons.first(where: { $0.id == id }) else {
             return
         }
+        requestReviewIfNeededForInteractionTap()
         performInteraction(latest)
     }
 
@@ -203,6 +212,20 @@ final class FloatingPetViewModel: ObservableObject {
 
     private func bounce() {
         bounceTrigger.toggle()
+    }
+
+    private func requestReviewIfNeededForInteractionTap() {
+        #if APP_STORE
+        let defaults = UserDefaults.standard
+        let nextCount = defaults.integer(forKey: Self.reviewPromptInteractionCountKey) + 1
+        defaults.set(nextCount, forKey: Self.reviewPromptInteractionCountKey)
+
+        guard Self.reviewPromptMilestones.contains(nextCount) else {
+            return
+        }
+
+        SKStoreReviewController.requestReview()
+        #endif
     }
 
     private func currentInteractionButtons() -> [InteractionButtonConfig] {

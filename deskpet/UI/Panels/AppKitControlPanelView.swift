@@ -196,6 +196,15 @@ final class AppKitControlPanelView: NSView {
         }
     }
 
+    private func preserveInteractionScrollPosition(for id: String?) {
+        guard tabView.selectedTabViewItem?.identifier as? String == ControlPanelSection.interactions.rawValue,
+              let id,
+              !id.isEmpty else {
+            return
+        }
+        pendingInteractionScrollID = id
+    }
+
     private func addTab(id: String, title: String) {
         let item = NSTabViewItem(identifier: id)
         item.label = id == ControlPanelSection.settingsInfo.rawValue && appState.availableUpdate != nil
@@ -1956,6 +1965,7 @@ final class AppKitControlPanelView: NSView {
 
     @objc private func uploadInteractionVoice(_ sender: IdentifiedButton) {
         window?.makeFirstResponder(nil)
+        preserveInteractionScrollPosition(for: sender.identifierValue)
         let panel = NSOpenPanel()
         panel.canChooseDirectories = false
         panel.allowsMultipleSelection = false
@@ -2002,6 +2012,7 @@ final class AppKitControlPanelView: NSView {
 
     @objc private func updateInteractionPopup(_ sender: IdentifiedPopUpButton) {
         window?.makeFirstResponder(nil)
+        preserveInteractionScrollPosition(for: sender.identifierValue)
         appState.updateConfiguration { config in
             switch sender.popupType {
             case .mode:
@@ -2064,6 +2075,7 @@ final class AppKitControlPanelView: NSView {
     }
 
     private func uploadInteractionActionAsset(interactionID: String) {
+        preserveInteractionScrollPosition(for: interactionID)
         let panel = NSOpenPanel()
         panel.canChooseDirectories = false
         panel.allowsMultipleSelection = false

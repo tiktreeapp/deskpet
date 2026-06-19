@@ -282,6 +282,31 @@ final class AppKitFloatingPetView: NSView {
             .store(in: &cancellables)
     }
 
+    func reloadLocalizedUI() {
+        countdownIconView.image = NSImage(
+            systemSymbolName: "timer",
+            accessibilityDescription: L10n.tr("floating.countdown.icon")
+        )
+
+        settingsButton.title = L10n.tr("floating.settings")
+        settingsButton.image = NSImage(
+            systemSymbolName: "pawprint.circle",
+            accessibilityDescription: L10n.tr("floating.settings")
+        )
+        applyFloatingButtonStyle(settingsButton)
+
+        quitButton.title = L10n.tr("floating.quit")
+        quitButton.image = NSImage(
+            systemSymbolName: "xmark.circle",
+            accessibilityDescription: L10n.tr("floating.quit")
+        )
+        applyFloatingButtonStyle(quitButton)
+
+        rebuildInteractionButtons()
+        updateTopMessagePresentation()
+        refreshLayout()
+    }
+
     private func rebuildInteractionButtons(with buttons: [InteractionButtonConfig]? = nil) {
         buttonStack.arrangedSubviews.forEach {
             buttonStack.removeArrangedSubview($0)

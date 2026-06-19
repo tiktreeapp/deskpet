@@ -91,6 +91,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @MainActor
     func refreshLocalizedInterface(using appState: AppState) {
         configureMainMenu()
+        floatingPetWindowController?.reloadLocalizedChrome()
         ControlPanelWindowController.shared.reloadLocalizedChrome(appState: appState)
     }
 
